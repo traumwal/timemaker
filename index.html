@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TimeMaker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#2f9e6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TimeMaker">
 <style>
   :root {
     --bg: #f6f5f2;
@@ -61,7 +68,7 @@
   .big small { font-size: .45em; font-weight: 500; color: var(--muted); margin-left: 2px; }
   .bar { height: 10px; background: var(--track); border-radius: 99px; overflow: hidden; display: flex; margin: 12px 0 6px; }
   .bar > span { display: block; height: 100%; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 14px; }
   .stat { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .stat .k { color: var(--muted); font-size: .78rem; }
   .stat .v { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -109,8 +116,8 @@
   <p class="sub" id="today"></p>
 
   <div class="tabs" role="tablist">
-    <button role="tab" data-mode="simple" aria-selected="true">① 今日の残り時間</button>
-    <button role="tab" data-mode="free" aria-selected="false">② 自由に使える時間</button>
+    <button role="tab" data-mode="simple" aria-selected="true">① 24時までの残り</button>
+    <button role="tab" data-mode="free" aria-selected="false">② 予定を除いた残り</button>
   </div>
 
   <!-- 表示 -->
@@ -118,7 +125,7 @@
     <div class="hero">
       <svg class="ring" viewBox="0 0 260 260" id="ring" aria-label="24時間の円グラフ"></svg>
       <div>
-        <p class="big-label" id="bigLabel">今日が終わるまで</p>
+        <p class="big-label" id="bigLabel">今日の24時まで</p>
         <p class="big" id="big">--</p>
         <div class="bar" id="bar"></div>
         <div class="legend" id="legend"></div>
@@ -129,7 +136,7 @@
 
   <!-- 固定予定の編集（モード②のみ） -->
   <section class="card hidden" id="editor">
-    <h2>固定の予定（バイト・仕事・睡眠など）</h2>
+    <h2>固定の予定（バイト・仕事・授業など）</h2>
     <form id="form">
       <div class="row">
         <input type="text" id="fName" placeholder="例：バイト" required>
@@ -143,7 +150,7 @@
         <button class="primary" type="submit" id="fSubmit">追加</button>
         <button class="ghost hidden" type="button" id="fCancel">キャンセル</button>
       </div>
-      <p class="note">終了が開始より前なら日付をまたぐ予定として扱います（例：睡眠 23:00〜7:00）。</p>
+      <p class="note">終了が開始より前なら日付をまたぐ予定として扱います（例：夜勤 22:00〜6:00）。24時までの時間には今日の分だけが入ります。</p>
     </form>
     <ul class="list" id="list"></ul>
     <p class="empty hidden" id="empty">まだ予定がありません。上のフォームから追加してください。</p>
@@ -165,7 +172,6 @@
     return {
       mode: 'simple',
       items: [
-        { id: 1, name: '睡眠', start: 23 * 60 + 30, end: 7 * 60, days: [0,1,2,3,4,5,6], color: '#7b6fd6' },
         { id: 2, name: 'バイト', start: 17 * 60, end: 22 * 60, days: [1,3,5], color: '#e0974f' },
       ],
     };
@@ -299,7 +305,7 @@
     const legend = document.getElementById('legend');
 
     if (mode === 'simple') {
-      document.getElementById('bigLabel').textContent = '今日が終わるまで';
+      document.getElementById('bigLabel').textContent = '今日の24時まで';
       big.innerHTML = fmtDur(left, true);
       bar.innerHTML = `<span style="width:${pct(nowMin)};background:var(--past)"></span><span style="width:${pct(left)};background:var(--free)"></span>`;
       legend.innerHTML = lg(css('--past'), '経過') + lg(css('--free'), '残り');
@@ -313,7 +319,7 @@
       const freeTotal = DAY - fixedTotal;
       const freeLeft = left - fixedLeft;
       const freePast = nowMin - unionLength(segs, 0, nowMin);
-      document.getElementById('bigLabel').textContent = '今日あと自由に使える時間';
+      document.getElementById('bigLabel').textContent = '24時までに自由に使える時間';
       big.innerHTML = fmtDur(freeLeft, true);
       bar.innerHTML =
         `<span style="width:${pct(nowMin)};background:var(--past)"></span>` +
@@ -421,6 +427,11 @@
   renderList();
   setMode(state.mode);
   setInterval(render, 1000);
+  // ホーム画面から開いたあと復帰したとき、すぐ最新の時刻にする
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 })();
 </script>
