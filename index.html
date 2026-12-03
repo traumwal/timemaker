@@ -2,8 +2,18 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TimeMaker</title>
+<meta name="description" content="1日のうち自由に使える時間を可視化">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TimeMaker">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
 <style>
   :root {
     --bg: #f6f5f2;
@@ -37,7 +47,12 @@
     font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
     line-height: 1.5;
   }
-  main { max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; }
+  main {
+    max-width: 880px; margin: 0 auto;
+    padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(64px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  html { -webkit-text-size-adjust: 100%; }
+  button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   h1 { font-size: 1.4rem; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0 0 20px; font-size: .9rem; }
 
@@ -133,6 +148,26 @@
   .chip button { border: none; background: none; color: var(--muted); cursor: pointer; font-size: .95rem; padding: 0 4px; line-height: 1; }
   .wk-empty { color: var(--muted); font-size: .82rem; padding-top: 4px; }
   .msg { font-size: .85rem; margin-top: 10px; }
+
+  /* ---- スマホ ---- */
+  @media (max-width: 640px) {
+    .card { padding: 16px; border-radius: 14px; }
+    svg.ring { max-width: 220px; }
+    /* iOSは16px未満の入力欄をタップすると拡大されるので16pxに */
+    input[type="text"], input[type="time"] { font-size: 16px; }
+    .row input[type="text"] { flex: 1 1 100%; }
+    .row input[type="time"] { flex: 1 1 0; min-width: 0; }
+    .days span { width: 38px; padding: 7px 0; }
+    button.primary, button.ghost { padding: 10px 14px; }
+    .row button.primary { flex: 1 1 100%; }
+    .list li { gap: 8px; }
+    .list li button.ghost { padding: 8px 10px; font-size: .82rem; }
+    .wk-day { gap: 8px; }
+    .wk-day .head { width: 76px; font-size: .78rem; white-space: nowrap; }
+    .chip { padding-top: 5px; padding-bottom: 5px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stat .v { font-size: 1.05rem; }
+  }
   .msg.err { color: var(--accent); }
 </style>
 </head>
@@ -1019,6 +1054,13 @@
   setMode(state.mode);
   setInterval(render, 1000);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+
+  // オフライン対応・ホーム画面に追加（http(s)で開いたときのみ）
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  // スマホでアプリから戻ってきたら即更新
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderEvents(); renderList(); renderWeek(); render(); } });
 })();
 </script>
 </body>
