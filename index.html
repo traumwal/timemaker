@@ -114,6 +114,24 @@
   .list.ev li { border-top: none; padding: 6px 0; }
   .list.ev li.day-head { display: block; font-size: .8rem; color: var(--muted); font-weight: 600; padding: 12px 0 2px; border-top: 1px solid var(--line); }
   .list.ev li.day-head.today { color: var(--accent); }
+  .wk-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .wk-nav .label { flex: 1; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wk-day { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); align-items: flex-start; }
+  .wk-day .head { width: 88px; flex: none; font-size: .85rem; font-weight: 600; padding-top: 4px; }
+  .wk-day.today .head { color: var(--accent); }
+  .wk-day .slots { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 99px;
+    padding: 3px 4px 3px 10px; font-size: .82rem; background: var(--bg);
+  }
+  .chip i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+  .chip.ro { padding-right: 10px; opacity: .55; }
+  .chip.tg { cursor: pointer; padding-right: 10px; font: inherit; font-size: .82rem; color: var(--text); }
+  .chip.tg small { color: var(--muted); }
+  .chip.skip { opacity: .45; text-decoration: line-through; border-style: dashed; }
+  .chip.ro small { color: var(--muted); }
+  .chip button { border: none; background: none; color: var(--muted); cursor: pointer; font-size: .95rem; padding: 0 4px; line-height: 1; }
+  .wk-empty { color: var(--muted); font-size: .82rem; padding-top: 4px; }
   .msg { font-size: .85rem; margin-top: 10px; }
   .msg.err { color: var(--accent); }
 </style>
@@ -162,6 +180,40 @@
     </form>
     <ul class="list" id="list"></ul>
     <p class="empty hidden" id="empty">まだ予定がありません。上のフォームから追加してください。</p>
+  </section>
+
+  <!-- 週ごとの予定（モード②のみ） -->
+  <section class="card hidden free-only" id="week">
+    <h2>週ごとの予定（同じ曜日でも週によって時間が違うとき）</h2>
+    <div class="wk-nav">
+      <button class="ghost" type="button" id="wkPrev" aria-label="前の週">◀</button>
+      <div class="label" id="wkLabel"></div>
+      <button class="ghost" type="button" id="wkNext" aria-label="次の週">▶</button>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="ghost" type="button" id="wkCopy1">先週をコピー</button>
+      <button class="ghost" type="button" id="wkCopy2">2週前をコピー（隔週）</button>
+      <button class="ghost" type="button" id="wkToday">今週へ</button>
+      <button class="ghost" type="button" id="wkClear">この週をクリア</button>
+    </div>
+    <form id="wkForm">
+      <div class="row">
+        <input type="text" id="wName" placeholder="例：バイト" list="wNames" required>
+        <datalist id="wNames"></datalist>
+        <input type="time" id="wStart" value="17:00" required>
+        <span>〜</span>
+        <input type="time" id="wEnd" value="22:00" required>
+        <input type="color" id="wColor" value="#e0974f" title="色">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="days" id="wDays"></div>
+        <button class="primary" type="submit">この週に追加</button>
+      </div>
+      <p class="note">曜日は複数選べます（同じ時間ならまとめて追加）。終了が開始より前なら翌日までの予定になります。
+        「毎週」「カレンダー」の予定はタップすると<b>この日はなし</b>（オンデマンド授業・休講・休みなど）になり、自由時間に戻ります。もう一度タップで元に戻ります。
+        土日どちらかのバイトのように週ごとに変わる予定は、毎週の固定には入れずにここで追加してください（固定にも入れると二重になります）。</p>
+    </form>
+    <div id="wkDays" style="margin-top:12px"></div>
   </section>
 
   <!-- カレンダー取り込み（モード②のみ） -->
@@ -215,6 +267,7 @@
       const s = JSON.parse(localStorage.getItem(KEY));
       if (s && Array.isArray(s.items)) {
         if (!Array.isArray(s.events)) s.events = [];
+        if (!Array.isArray(s.skips)) s.skips = [];
         return s;
       }
     } catch (e) {}
@@ -226,6 +279,7 @@
       ],
       events: [], // カレンダーから取り込んだ日付指定の予定 { id, name, start(ms), end(ms), color }
       importedAt: null,
+      skips: [], // 「この日はなし」にした回のキー
     };
   };
   const state = load();
@@ -246,26 +300,34 @@
     return `${h}時間${String(m).padStart(2, '0')}分`;
   };
 
+  // 「この日はなし」（オンデマンド授業・休みの日など）
+  const dateKey = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  const weeklyKey = (it, d) => `w|${it.id}|${dateKey(d)}`; // d = その回が始まる日
+  const eventKey = (ev) => `e|${ev.name}|${ev.start}`;
+  const isSkipped = (k) => state.skips.includes(k);
+
   // 今日(0〜1440分)に占める固定予定の区間を返す。
   // 日付またぎの予定は「今日始まる分(start〜24:00)」と「昨日始まって今日に食い込む分(0:00〜end)」に分ける。
   const segmentsForToday = (now) => {
     const dow = now.getDay();
     const yesterday = (dow + 6) % 7;
     const segs = [];
+    const yd = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     for (const it of state.items) {
       if (it.start === it.end) continue;
+      const onToday = it.days.includes(dow) && !isSkipped(weeklyKey(it, now));
       if (it.end > it.start) {
-        if (it.days.includes(dow)) segs.push({ s: it.start, e: it.end, item: it });
+        if (onToday) segs.push({ s: it.start, e: it.end, item: it });
       } else {
-        if (it.days.includes(dow)) segs.push({ s: it.start, e: DAY, item: it });
-        if (it.days.includes(yesterday)) segs.push({ s: 0, e: it.end, item: it });
+        if (onToday) segs.push({ s: it.start, e: DAY, item: it });
+        if (it.days.includes(yesterday) && !isSkipped(weeklyKey(it, yd))) segs.push({ s: 0, e: it.end, item: it });
       }
     }
     // カレンダーから取り込んだ日付指定の予定
     const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const day1 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
     for (const ev of state.events) {
-      if (ev.end <= day0 || ev.start >= day1) continue;
+      if (ev.end <= day0 || ev.start >= day1 || isSkipped(eventKey(ev))) continue;
       const s = Math.max(0, (ev.start - day0) / 60000);
       const e = Math.min(DAY, (ev.end - day0) / 60000);
       if (e > s) segs.push({ s, e, item: { id: 'cal:' + ev.name, name: ev.name, color: ev.color } });
@@ -424,7 +486,9 @@
     const today = new Date().getDay();
     list.innerHTML = state.items.map((it) => {
       const dur = (it.end - it.start + DAY) % DAY;
-      const on = it.days.includes(today) || (it.end < it.start && it.days.includes((today + 6) % 7));
+      const n = new Date();
+      const on = (it.days.includes(today) && !isSkipped(weeklyKey(it, n))) ||
+        (it.end < it.start && it.days.includes((today + 6) % 7) && !isSkipped(weeklyKey(it, new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1))));
       return `<li class="${on ? '' : 'off'}">
         <span class="sw" style="background:${it.color}"></span>
         <div class="grow">
@@ -455,7 +519,7 @@
     if (data.start === data.end) { alert('開始と終了が同じです'); return; }
     if (editingId != null) Object.assign(state.items.find((i) => i.id === editingId), data);
     else state.items.push({ id: Date.now(), ...data });
-    save(); resetForm(); renderList(); render();
+    save(); resetForm(); renderList(); renderWeek(); render();
   });
   fCancel.addEventListener('click', resetForm);
 
@@ -464,7 +528,7 @@
     if (del) {
       state.items = state.items.filter((i) => String(i.id) !== del);
       if (String(editingId) === del) resetForm();
-      save(); renderList(); render();
+      save(); renderList(); renderWeek(); render();
     } else if (edit) {
       const it = state.items.find((i) => String(i.id) === edit);
       editingId = it.id;
@@ -698,7 +762,7 @@
         if (!byName.has(it.name)) byName.set(it.name, []);
         byName.get(it.name).push(it);
       }
-      const prevColors = new Map(state.events.map((e) => [e.name, e.color]));
+      const prevColors = new Map(state.events.filter((e) => e.source !== 'manual').map((e) => [e.name, e.color]));
       const prevNames = new Set(prevColors.keys());
       const groups = [...byName.entries()]
         .sort((a, b) => b[1].length - a[1].length)
@@ -737,14 +801,15 @@
     const chosen = pending.groups.filter((g) => g.checked);
     if (!chosen.length) { alert('取り込む予定を1つ以上選んでください'); return; }
     let id = Date.now();
-    state.events = chosen.flatMap((g) => g.items.map((it) => ({ id: id++, name: g.name, start: it.start, end: it.end, color: g.color })))
+    state.events = state.events.filter((e) => e.source === 'manual')
+      .concat(chosen.flatMap((g) => g.items.map((it) => ({ id: id++, name: g.name, start: it.start, end: it.end, color: g.color }))))
       .sort((a, b) => a.start - b.start);
     state.importedAt = Date.now();
     save();
     pending = null;
     preview.classList.add('hidden');
-    showMsg(`${state.events.length}件の予定を取り込みました。`);
-    renderEvents(); render();
+    showMsg(`${chosen.reduce((n, g) => n + g.items.length, 0)}件の予定を取り込みました。`);
+    renderEvents(); renderWeek(); render();
   });
 
   // 取り込んだ予定の一覧（今後14日）
@@ -753,16 +818,27 @@
     const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14).getTime();
     // 期限切れ（前日より前に終わった）予定は掃除
+    // （週ごとの手入力分は「先週をコピー」用に5週間残す）
     const before = state.events.length;
-    state.events = state.events.filter((e) => e.end > today0 - MS_DAY);
+    state.events = state.events.filter((e) => e.end > today0 - (e.source === 'manual' ? 35 : 1) * MS_DAY);
     if (state.events.length !== before) save();
 
-    const upcoming = state.events.filter((e) => e.end > today0 && e.start < end);
-    const last = state.events.length ? Math.max(...state.events.map((e) => e.end)) : null;
-    document.getElementById('evInfo').textContent = state.events.length
-      ? `全${state.events.length}件・${fmtDate(last)}まで（${new Date(state.importedAt).toLocaleDateString('ja-JP')} 取り込み）。シフトが変わったら、もう一度 .ics を取り込むと上書きされます。`
+    const limit = today0 - 35 * MS_DAY;
+    const keep = (k) => {
+      const [t, , v] = k.split('|');
+      if (t === 'e') return +k.slice(k.lastIndexOf('|') + 1) > limit;
+      const [y, m, d] = v.split('-').map(Number);
+      return new Date(y, m - 1, d).getTime() > limit;
+    };
+    if (state.skips.some((k) => !keep(k))) { state.skips = state.skips.filter(keep); save(); }
+
+    const cal = state.events.filter((e) => e.source !== 'manual');
+    const upcoming = cal.filter((e) => e.end > today0 && e.start < end);
+    const last = cal.length ? Math.max(...cal.map((e) => e.end)) : null;
+    document.getElementById('evInfo').textContent = cal.length
+      ? `全${cal.length}件・${fmtDate(last)}まで（${new Date(state.importedAt).toLocaleDateString('ja-JP')} 取り込み）。シフトが変わったら、もう一度 .ics を取り込むと上書きされます。`
       : 'まだ取り込んだ予定はありません。';
-    document.getElementById('evClear').classList.toggle('hidden', !state.events.length);
+    document.getElementById('evClear').classList.toggle('hidden', !cal.length);
 
     let html = '', lastDay = null;
     for (const ev of upcoming) {
@@ -788,19 +864,144 @@
     const id = e.target.dataset.evdel;
     if (!id) return;
     state.events = state.events.filter((ev) => String(ev.id) !== id);
-    save(); renderEvents(); render();
+    save(); renderEvents(); renderWeek(); render();
   });
   document.getElementById('evClear').addEventListener('click', () => {
     if (!confirm('カレンダーから取り込んだ予定をすべて削除しますか？')) return;
-    state.events = [];
-    save(); renderEvents(); render();
+    state.events = state.events.filter((e) => e.source === 'manual');
+    save(); renderEvents(); renderWeek(); render();
   });
+
+  // ---------- 週ごとの予定 ----------
+  let weekOffset = 0; // 0 = 今週
+  const weekStart = (offset) => { // 月曜 0:00
+    const n = new Date();
+    const back = (n.getDay() + 6) % 7;
+    return new Date(n.getFullYear(), n.getMonth(), n.getDate() - back + offset * 7);
+  };
+  const addDays = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + k);
+  const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // 月〜日
+  const wDays = document.getElementById('wDays');
+  wDays.innerHTML = WEEK_ORDER.map((i) => `<label><input type="checkbox" value="${i}"><span>${DOW[i]}</span></label>`).join('');
+  const wName = document.getElementById('wName'), wStart = document.getElementById('wStart');
+  const wEnd = document.getElementById('wEnd'), wColor = document.getElementById('wColor');
+
+  const knownColor = (name) => {
+    const ev = [...state.events].reverse().find((e) => e.name === name);
+    if (ev) return ev.color;
+    const it = state.items.find((i) => i.name === name);
+    return it ? it.color : null;
+  };
+  wName.addEventListener('input', () => { const c = knownColor(wName.value.trim()); if (c) wColor.value = c; });
+
+  const manualIn = (from, to) => state.events.filter((e) => e.source === 'manual' && e.start >= from && e.start < to);
+
+  const renderWeek = () => {
+    const ws = weekStart(weekOffset), we = addDays(ws, 7);
+    const tag = weekOffset === 0 ? '（今週）' : weekOffset === 1 ? '（来週）' : weekOffset === -1 ? '（先週）' : '';
+    document.getElementById('wkLabel').textContent = `${fmtDate(ws.getTime())} 〜 ${fmtDate(addDays(ws, 6).getTime())}${tag}`;
+    const names = new Set([...state.items.map((i) => i.name), ...state.events.map((e) => e.name)]);
+    document.getElementById('wNames').innerHTML = [...names].map((n) => `<option value="${escapeHtml(n)}">`).join('');
+    const todayStr = new Date().toDateString();
+    let html = '';
+    for (let k = 0; k < 7; k++) {
+      const d0 = addDays(ws, k), d1 = addDays(ws, k + 1), dow = d0.getDay();
+      const chips = [];
+      for (const it of state.items) {
+        if (!it.days.includes(dow) || it.start === it.end) continue;
+        const k = weeklyKey(it, d0), sk = isSkipped(k);
+        chips.push({ t: it.start, html: `<button type="button" class="chip tg${sk ? ' skip' : ''}" data-skip="${escapeHtml(k)}" title="タップで「この日はなし」を切り替え"><i style="background:${it.color}"></i>${escapeHtml(it.name)} ${toHHMM(it.start)}〜${toHHMM(it.end)} <small>${sk ? 'この日はなし' : '毎週'}</small></button>` });
+      }
+      for (const ev of state.events) {
+        if (ev.start < d0.getTime() || ev.start >= d1.getTime()) continue;
+        const t = (ev.start - d0.getTime()) / 60000;
+        chips.push(ev.source === 'manual'
+          ? { t, html: `<span class="chip"><i style="background:${ev.color}"></i>${escapeHtml(ev.name)} ${fmtRange(ev.start, ev.end)}<button type="button" data-wdel="${ev.id}" aria-label="削除">×</button></span>` }
+          : (() => {
+            const k = eventKey(ev), sk = isSkipped(k);
+            return { t, html: `<button type="button" class="chip tg${sk ? ' skip' : ''}" data-skip="${escapeHtml(k)}" title="タップで「この日はなし」を切り替え"><i style="background:${ev.color}"></i>${escapeHtml(ev.name)} ${fmtRange(ev.start, ev.end)} <small>${sk ? 'この日はなし' : 'カレンダー'}</small></button>` };
+          })());
+      }
+      chips.sort((a, b) => a.t - b.t);
+      html += `<div class="wk-day${d0.toDateString() === todayStr ? ' today' : ''}">
+        <div class="head">${fmtDate(d0.getTime())}</div>
+        <div class="slots">${chips.length ? chips.map((c) => c.html).join('') : '<span class="wk-empty">予定なし</span>'}</div>
+      </div>`;
+    }
+    document.getElementById('wkDays').innerHTML = html;
+  };
+
+  document.getElementById('wkForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const days = [...wDays.querySelectorAll('input:checked')].map((c) => Number(c.value));
+    if (!days.length) { alert('曜日を1つ以上選んでください'); return; }
+    const s = toMin(wStart.value), en = toMin(wEnd.value);
+    if (s === en) { alert('開始と終了が同じです'); return; }
+    const ws = weekStart(weekOffset);
+    const name = wName.value.trim() || '予定';
+    let id = Date.now();
+    for (const dow of days) {
+      const d = addDays(ws, (dow + 6) % 7);
+      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, s).getTime();
+      const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (en < s ? 1 : 0), 0, en).getTime();
+      state.events.push({ id: id++, name, start, end, color: wColor.value, source: 'manual' });
+    }
+    state.events.sort((a, b) => a.start - b.start);
+    wDays.querySelectorAll('input').forEach((c) => (c.checked = false));
+    save(); renderWeek(); render();
+  });
+
+  document.getElementById('wkDays').addEventListener('click', (e) => {
+    const tg = e.target.closest('[data-skip]');
+    if (tg) {
+      const k = tg.dataset.skip;
+      state.skips = isSkipped(k) ? state.skips.filter((x) => x !== k) : [...state.skips, k];
+      save(); renderWeek(); renderList(); render();
+      return;
+    }
+    const id = e.target.dataset.wdel;
+    if (!id) return;
+    state.events = state.events.filter((ev) => String(ev.id) !== id);
+    save(); renderWeek(); render();
+  });
+
+  const copyFrom = (weeksBack) => {
+    const ws = weekStart(weekOffset), we = addDays(ws, 7);
+    const src = weekStart(weekOffset - weeksBack);
+    const items = manualIn(src.getTime(), addDays(src, 7).getTime());
+    if (!items.length) { alert(`${weeksBack === 1 ? '前の週' : '2週前'}に週ごとの予定がありません`); return; }
+    const existing = manualIn(ws.getTime(), we.getTime());
+    if (existing.length && !confirm('この週の予定を置き換えますか？')) return;
+    const ids = new Set(existing.map((e) => e.id));
+    state.events = state.events.filter((e) => !ids.has(e.id));
+    let id = Date.now();
+    for (const ev of items) {
+      // 日付を weeksBack 週ずらす（時刻はそのまま）
+      const a = new Date(ev.start), b = new Date(ev.end);
+      const sh = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * weeksBack, d.getHours(), d.getMinutes()).getTime();
+      state.events.push({ ...ev, id: id++, start: sh(a), end: sh(b) });
+    }
+    state.events.sort((a, b) => a.start - b.start);
+    save(); renderWeek(); render();
+  };
+  document.getElementById('wkCopy1').addEventListener('click', () => copyFrom(1));
+  document.getElementById('wkCopy2').addEventListener('click', () => copyFrom(2));
+  document.getElementById('wkClear').addEventListener('click', () => {
+    const ws = weekStart(weekOffset);
+    const ids = new Set(manualIn(ws.getTime(), addDays(ws, 7).getTime()).map((e) => e.id));
+    if (!ids.size || !confirm('この週に手入力した予定をすべて削除しますか？')) return;
+    state.events = state.events.filter((e) => !ids.has(e.id));
+    save(); renderWeek(); render();
+  });
+  document.getElementById('wkPrev').addEventListener('click', () => { if (weekOffset > -4) { weekOffset--; renderWeek(); } });
+  document.getElementById('wkNext').addEventListener('click', () => { weekOffset++; renderWeek(); });
+  document.getElementById('wkToday').addEventListener('click', () => { weekOffset = 0; renderWeek(); });
 
   // 日付が変わったら一覧を更新
   let lastDate = new Date().toDateString();
   setInterval(() => {
     const d = new Date().toDateString();
-    if (d !== lastDate) { lastDate = d; renderEvents(); renderList(); }
+    if (d !== lastDate) { lastDate = d; renderEvents(); renderList(); renderWeek(); }
   }, 30000);
 
   // ---------- タブ ----------
@@ -814,6 +1015,7 @@
 
   renderList();
   renderEvents();
+  renderWeek();
   setMode(state.mode);
   setInterval(render, 1000);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
