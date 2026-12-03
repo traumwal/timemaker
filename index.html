@@ -101,6 +101,21 @@
   .empty { color: var(--muted); font-size: .9rem; margin-top: 12px; }
   .hidden { display: none !important; }
   .note { color: var(--muted); font-size: .8rem; margin-top: 8px; }
+  .drop {
+    display: block; border: 2px dashed var(--line); border-radius: 12px; padding: 18px;
+    text-align: center; color: var(--muted); cursor: pointer; font-size: .9rem;
+  }
+  .drop.over { border-color: var(--free); color: var(--text); }
+  .drop input { display: none; }
+  .drop b { color: var(--text); }
+  .groups { list-style: none; padding: 0; margin: 12px 0 0; }
+  .groups li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .groups label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+  .list.ev li { border-top: none; padding: 6px 0; }
+  .list.ev li.day-head { display: block; font-size: .8rem; color: var(--muted); font-weight: 600; padding: 12px 0 2px; border-top: 1px solid var(--line); }
+  .list.ev li.day-head.today { color: var(--accent); }
+  .msg { font-size: .85rem; margin-top: 10px; }
+  .msg.err { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -128,7 +143,7 @@
   </section>
 
   <!-- 固定予定の編集（モード②のみ） -->
-  <section class="card hidden" id="editor">
+  <section class="card hidden free-only" id="editor">
     <h2>固定の予定（バイト・仕事・睡眠など）</h2>
     <form id="form">
       <div class="row">
@@ -148,6 +163,44 @@
     <ul class="list" id="list"></ul>
     <p class="empty hidden" id="empty">まだ予定がありません。上のフォームから追加してください。</p>
   </section>
+
+  <!-- カレンダー取り込み（モード②のみ） -->
+  <section class="card hidden free-only" id="calendar">
+    <h2>カレンダーから取り込む（週ごとに時間が変わる予定向け）</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="icsFile" accept=".ics,text/calendar">
+      <b>.ics ファイルを選択</b> またはここにドラッグ＆ドロップ
+    </label>
+    <p class="note">
+      Googleカレンダー：設定 → 「インポート/エクスポート」→ エクスポート（zipを展開した .ics を選択）。<br>
+      iPhone / Outlook / TimeTree なども .ics で書き出せます。今日の前日〜90日後の予定（終日の予定は除く）を取り込みます。
+    </p>
+    <p class="msg hidden" id="icsMsg"></p>
+
+    <div class="hidden" id="preview">
+      <h2 style="margin-top:16px">取り込む予定を選択</h2>
+      <div class="row">
+        <button class="ghost" type="button" id="pvAll">すべて選択</button>
+        <button class="ghost" type="button" id="pvNone">すべて解除</button>
+      </div>
+      <ul class="groups" id="pvList"></ul>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" type="button" id="pvImport">取り込む</button>
+        <button class="ghost" type="button" id="pvCancel">キャンセル</button>
+      </div>
+      <p class="note">取り込むと、前回カレンダーから取り込んだ予定は置き換えられます（手入力の固定予定はそのまま）。
+        同じ予定を「固定の予定」にも毎週で登録している場合は、二重にならないようそちらを削除してください。</p>
+    </div>
+
+    <div id="imported">
+      <div class="row" style="justify-content:space-between;margin-top:16px">
+        <h2 style="margin:0">取り込んだ予定（今後14日）</h2>
+        <button class="ghost hidden" type="button" id="evClear">すべて削除</button>
+      </div>
+      <p class="note" id="evInfo"></p>
+      <ul class="list ev" id="evList"></ul>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -160,7 +213,10 @@
   const load = () => {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.items)) return s;
+      if (s && Array.isArray(s.items)) {
+        if (!Array.isArray(s.events)) s.events = [];
+        return s;
+      }
     } catch (e) {}
     return {
       mode: 'simple',
@@ -168,6 +224,8 @@
         { id: 1, name: '睡眠', start: 23 * 60 + 30, end: 7 * 60, days: [0,1,2,3,4,5,6], color: '#7b6fd6' },
         { id: 2, name: 'バイト', start: 17 * 60, end: 22 * 60, days: [1,3,5], color: '#e0974f' },
       ],
+      events: [], // カレンダーから取り込んだ日付指定の予定 { id, name, start(ms), end(ms), color }
+      importedAt: null,
     };
   };
   const state = load();
@@ -202,6 +260,15 @@
         if (it.days.includes(dow)) segs.push({ s: it.start, e: DAY, item: it });
         if (it.days.includes(yesterday)) segs.push({ s: 0, e: it.end, item: it });
       }
+    }
+    // カレンダーから取り込んだ日付指定の予定
+    const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const day1 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    for (const ev of state.events) {
+      if (ev.end <= day0 || ev.start >= day1) continue;
+      const s = Math.max(0, (ev.start - day0) / 60000);
+      const e = Math.min(DAY, (ev.end - day0) / 60000);
+      if (e > s) segs.push({ s, e, item: { id: 'cal:' + ev.name, name: ev.name, color: ev.color } });
     }
     return segs.sort((a, b) => a.s - b.s);
   };
@@ -409,16 +476,344 @@
     }
   });
 
+  // ---------- カレンダー(.ics)取り込み ----------
+  const MS_DAY = 86400000;
+  const PALETTE = ['#4f7fe0', '#e0974f', '#d65f8a', '#3aa7a3', '#9b6fd6', '#c9a227', '#5f9e4f', '#e0574f'];
+
+  // タイムゾーン(TZID)の壁時計時刻 → UTCミリ秒
+  const fmtCache = {};
+  const tzOffset = (ms, tz) => {
+    const f = fmtCache[tz] || (fmtCache[tz] = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }));
+    const p = {};
+    for (const x of f.formatToParts(new Date(ms))) p[x.type] = x.value;
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - ms;
+  };
+  const wallToMs = (w, tz) => {
+    const { y, mo, d, h = 0, mi = 0, s = 0 } = w;
+    if (tz === 'UTC') return Date.UTC(y, mo, d, h, mi, s);
+    if (tz) {
+      try {
+        const g = Date.UTC(y, mo, d, h, mi, s);
+        const t = g - tzOffset(g, tz);
+        return g - tzOffset(t, tz);
+      } catch (e) { /* 不明なTZID（Outlook形式など）は端末のタイムゾーンとして扱う */ }
+    }
+    return new Date(y, mo, d, h, mi, s).getTime();
+  };
+
+  // "20261203T170000Z" / "20261203T170000" / "20261203"
+  const parseIcsDate = (val, params) => {
+    const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(val.trim());
+    if (!m) return null;
+    const w = { y: +m[1], mo: +m[2] - 1, d: +m[3] };
+    if (!m[4]) return { allDay: true, w, ms: new Date(w.y, w.mo, w.d).getTime() };
+    w.h = +m[4]; w.mi = +m[5]; w.s = +(m[6] || 0);
+    const tz = m[7] ? 'UTC' : params.TZID || null;
+    return { allDay: false, w, tz, ms: wallToMs(w, tz) };
+  };
+
+  const parseDuration = (v) => {
+    const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v.trim());
+    if (!m) return null;
+    const ms = ((+m[2] || 0) * 7 * MS_DAY) + ((+m[3] || 0) * MS_DAY) + ((+m[4] || 0) * 3600000) + ((+m[5] || 0) * 60000) + ((+m[6] || 0) * 1000);
+    return m[1] === '-' ? -ms : ms;
+  };
+
+  const unescapeText = (v) => v.replace(/\\([\\;,nN])/g, (_, c) => (c === 'n' || c === 'N' ? ' ' : c)).trim();
+
+  // .ics テキスト → VEVENT の配列（プロパティは { value, params } の配列）
+  const parseIcs = (text) => {
+    const lines = text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+    const events = [];
+    let cur = null, depth = 0;
+    for (const line of lines) {
+      if (line === 'BEGIN:VEVENT') { cur = {}; depth = 0; continue; }
+      if (!cur) continue;
+      if (line === 'END:VEVENT') { events.push(cur); cur = null; continue; }
+      if (line.startsWith('BEGIN:')) { depth++; continue; } // VALARM などは無視
+      if (line.startsWith('END:')) { depth--; continue; }
+      if (depth > 0) continue;
+      const colon = line.indexOf(':');
+      if (colon < 0) continue;
+      const [name, ...ps] = line.slice(0, colon).split(';');
+      const params = {};
+      for (const p of ps) { const i = p.indexOf('='); if (i > 0) params[p.slice(0, i).toUpperCase()] = p.slice(i + 1).replace(/^"|"$/g, ''); }
+      const key = name.toUpperCase();
+      (cur[key] || (cur[key] = [])).push({ value: line.slice(colon + 1), params });
+    }
+    return events;
+  };
+
+  const WD = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+  const dayNum = (y, mo, d) => Math.floor(Date.UTC(y, mo, d) / MS_DAY);
+  const fromDayNum = (n) => { const t = new Date(n * MS_DAY); return { y: t.getUTCFullYear(), mo: t.getUTCMonth(), d: t.getUTCDate() }; };
+
+  // RRULE を展開して開始時刻(ms)の配列を返す（DAILY / WEEKLY / MONTHLY / YEARLY の基本形）
+  const expandRrule = (rule, start, windowEnd) => {
+    const r = {};
+    for (const part of rule.split(';')) { const [k, v] = part.split('='); if (k) r[k.toUpperCase()] = v; }
+    const freq = r.FREQ, interval = Math.max(1, +r.INTERVAL || 1), count = r.COUNT ? +r.COUNT : Infinity;
+    let until = Infinity;
+    if (r.UNTIL) {
+      const u = parseIcsDate(r.UNTIL, {});
+      if (u) until = u.allDay ? u.ms + MS_DAY - 1 : u.ms;
+    }
+    const byday = r.BYDAY ? r.BYDAY.split(',').map((x) => {
+      const m = /^([+-]?\d+)?([A-Z]{2})$/.exec(x.trim());
+      return m ? { n: m[1] ? +m[1] : 0, wd: WD[m[2]] } : null;
+    }).filter(Boolean) : null;
+    const bymonthday = r.BYMONTHDAY ? r.BYMONTHDAY.split(',').map(Number) : null;
+    const { w } = start;
+    const d0 = dayNum(w.y, w.mo, w.d);
+    const startDow = new Date(d0 * MS_DAY).getUTCDay();
+    const week0 = d0 - ((startDow + 6) % 7); // DTSTARTを含む週の月曜
+    const matches = (n) => {
+      const { y, mo, d } = fromDayNum(n);
+      const dow = new Date(n * MS_DAY).getUTCDay();
+      if (freq === 'DAILY') return (n - d0) % interval === 0 && (!byday || byday.some((b) => b.wd === dow));
+      if (freq === 'WEEKLY') {
+        if (Math.floor((n - week0) / 7) % interval !== 0) return false;
+        return byday ? byday.some((b) => b.wd === dow) : dow === startDow;
+      }
+      if (freq === 'MONTHLY' || freq === 'YEARLY') {
+        const months = (y - w.y) * 12 + (mo - w.mo);
+        if (freq === 'MONTHLY' && months % interval !== 0) return false;
+        if (freq === 'YEARLY' && (mo !== w.mo || (y - w.y) % interval !== 0)) return false;
+        const last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+        if (byday) {
+          return byday.some((b) => {
+            if (b.wd !== dow) return false;
+            if (!b.n) return true;
+            return b.n > 0 ? Math.ceil(d / 7) === b.n : Math.ceil((last - d + 1) / 7) === -b.n;
+          });
+        }
+        if (bymonthday) return bymonthday.some((x) => (x > 0 ? x : last + x + 1) === d);
+        return d === w.d;
+      }
+      return false;
+    };
+    if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(freq)) return [start.ms];
+    const out = [];
+    let seen = 0;
+    for (let n = d0, guard = 0; guard < 40000; n++, guard++) {
+      if (!matches(n)) continue;
+      const { y, mo, d } = fromDayNum(n);
+      const ms = wallToMs({ y, mo, d, h: w.h, mi: w.mi, s: w.s }, start.tz);
+      if (ms < start.ms) continue;
+      if (ms > until || ms >= windowEnd || seen >= count) break;
+      seen++;
+      out.push(ms);
+    }
+    return out;
+  };
+
+  // VEVENT 群 → 期間内の具体的な予定 { name, start, end }
+  const toInstances = (vevents, windowStart, windowEnd) => {
+    const get = (ev, k) => ev[k] && ev[k][0];
+    const overrides = new Set(); // 個別に変更された回（UID + 元の開始時刻）
+    for (const ev of vevents) {
+      const rid = get(ev, 'RECURRENCE-ID');
+      if (rid) { const p = parseIcsDate(rid.value, rid.params); if (p) overrides.add(`${(get(ev, 'UID') || {}).value}|${p.ms}`); }
+    }
+    const out = [];
+    let allDaySkipped = 0;
+    for (const ev of vevents) {
+      if ((get(ev, 'STATUS') || {}).value === 'CANCELLED') continue;
+      const ds = get(ev, 'DTSTART');
+      if (!ds) continue;
+      const start = parseIcsDate(ds.value, ds.params);
+      if (!start) continue;
+      if (start.allDay) { allDaySkipped++; continue; }
+      let dur = 0;
+      const de = get(ev, 'DTEND'), du = get(ev, 'DURATION');
+      if (de) { const e = parseIcsDate(de.value, de.params); if (e) dur = e.ms - start.ms; }
+      else if (du) dur = parseDuration(du.value) || 0;
+      if (dur <= 0) continue;
+      const name = unescapeText((get(ev, 'SUMMARY') || { value: '(無題)' }).value) || '(無題)';
+      const uid = (get(ev, 'UID') || {}).value;
+      const rr = get(ev, 'RRULE');
+      let starts = [start.ms];
+      if (rr && !get(ev, 'RECURRENCE-ID')) {
+        const ex = new Set();
+        for (const x of ev.EXDATE || []) for (const v of x.value.split(',')) { const p = parseIcsDate(v, x.params); if (p) ex.add(p.ms); }
+        starts = expandRrule(rr.value, start, windowEnd).filter((ms) => !ex.has(ms) && !overrides.has(`${uid}|${ms}`));
+      }
+      for (const s of starts) if (s + dur > windowStart && s < windowEnd) out.push({ name, start: s, end: s + dur });
+    }
+    out.sort((a, b) => a.start - b.start);
+    return { instances: out, allDaySkipped };
+  };
+
+  // ---- 取り込みUI ----
+  const icsMsg = document.getElementById('icsMsg');
+  const preview = document.getElementById('preview');
+  const pvList = document.getElementById('pvList');
+  let pending = null; // { groups: [{ name, color, items, checked }] }
+
+  const showMsg = (text, err) => {
+    icsMsg.textContent = text;
+    icsMsg.classList.toggle('err', !!err);
+    icsMsg.classList.toggle('hidden', !text);
+  };
+  const fmtDate = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}（${DOW[d.getDay()]}）`; };
+  const fmtTime = (ms) => { const d = new Date(ms); return toHHMM(d.getHours() * 60 + d.getMinutes()); };
+  const fmtRange = (a, b) => {
+    const sameDay = new Date(a).toDateString() === new Date(b - 1).toDateString();
+    return `${fmtTime(a)}〜${sameDay ? '' : fmtDate(b) + ' '}${fmtTime(b)}`;
+  };
+
+  const renderPreview = () => {
+    pvList.innerHTML = pending.groups.map((g, i) => `<li>
+        <label>
+          <input type="checkbox" data-g="${i}" ${g.checked ? 'checked' : ''}>
+          <span class="sw" style="background:${g.color};width:12px;height:12px;border-radius:4px;flex:none"></span>
+          <span class="grow">
+            <span class="name">${escapeHtml(g.name)}</span>
+            <span class="meta" style="display:block">${g.items.length}件・次回 ${fmtDate(g.items[0].start)} ${fmtRange(g.items[0].start, g.items[0].end)}</span>
+          </span>
+        </label>
+        <input type="color" data-c="${i}" value="${g.color}" title="色">
+      </li>`).join('');
+  };
+
+  const handleFile = async (file) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (!/BEGIN:VCALENDAR/.test(text)) throw new Error('not ics');
+      const now = new Date();
+      const wStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
+      const wEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 91).getTime();
+      const { instances, allDaySkipped } = toInstances(parseIcs(text), wStart, wEnd);
+      if (!instances.length) {
+        showMsg(`期間内（前日〜90日後）に時間指定の予定が見つかりませんでした${allDaySkipped ? `（終日の予定 ${allDaySkipped}件は対象外）` : ''}。`, true);
+        preview.classList.add('hidden');
+        return;
+      }
+      const byName = new Map();
+      for (const it of instances) {
+        if (!byName.has(it.name)) byName.set(it.name, []);
+        byName.get(it.name).push(it);
+      }
+      const prevColors = new Map(state.events.map((e) => [e.name, e.color]));
+      const prevNames = new Set(prevColors.keys());
+      const groups = [...byName.entries()]
+        .sort((a, b) => b[1].length - a[1].length)
+        .map(([name, items], i) => ({
+          name, items,
+          color: prevColors.get(name) || PALETTE[i % PALETTE.length],
+          // 前回取り込んだ名前があればそれを、なければ全部を初期選択
+          checked: prevNames.size ? prevNames.has(name) : true,
+        }));
+      pending = { groups };
+      renderPreview();
+      preview.classList.remove('hidden');
+      showMsg(`「${file.name}」から ${instances.length}件の予定（${groups.length}種類）が見つかりました。使う予定を選んでください。`);
+    } catch (e) {
+      showMsg('ファイルを読み込めませんでした。.ics（iCalendar）形式のファイルか確認してください。', true);
+      preview.classList.add('hidden');
+    }
+  };
+
+  document.getElementById('icsFile').addEventListener('change', (e) => { handleFile(e.target.files[0]); e.target.value = ''; });
+  const drop = document.getElementById('drop');
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); handleFile(e.dataTransfer.files[0]); });
+
+  pvList.addEventListener('change', (e) => {
+    const g = e.target.dataset.g, c = e.target.dataset.c;
+    if (g != null) pending.groups[g].checked = e.target.checked;
+    if (c != null) { pending.groups[c].color = e.target.value; renderPreview(); }
+  });
+  const setAll = (v) => { pending.groups.forEach((g) => (g.checked = v)); renderPreview(); };
+  document.getElementById('pvAll').addEventListener('click', () => setAll(true));
+  document.getElementById('pvNone').addEventListener('click', () => setAll(false));
+  document.getElementById('pvCancel').addEventListener('click', () => { pending = null; preview.classList.add('hidden'); showMsg(''); });
+  document.getElementById('pvImport').addEventListener('click', () => {
+    const chosen = pending.groups.filter((g) => g.checked);
+    if (!chosen.length) { alert('取り込む予定を1つ以上選んでください'); return; }
+    let id = Date.now();
+    state.events = chosen.flatMap((g) => g.items.map((it) => ({ id: id++, name: g.name, start: it.start, end: it.end, color: g.color })))
+      .sort((a, b) => a.start - b.start);
+    state.importedAt = Date.now();
+    save();
+    pending = null;
+    preview.classList.add('hidden');
+    showMsg(`${state.events.length}件の予定を取り込みました。`);
+    renderEvents(); render();
+  });
+
+  // 取り込んだ予定の一覧（今後14日）
+  const renderEvents = () => {
+    const now = new Date();
+    const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14).getTime();
+    // 期限切れ（前日より前に終わった）予定は掃除
+    const before = state.events.length;
+    state.events = state.events.filter((e) => e.end > today0 - MS_DAY);
+    if (state.events.length !== before) save();
+
+    const upcoming = state.events.filter((e) => e.end > today0 && e.start < end);
+    const last = state.events.length ? Math.max(...state.events.map((e) => e.end)) : null;
+    document.getElementById('evInfo').textContent = state.events.length
+      ? `全${state.events.length}件・${fmtDate(last)}まで（${new Date(state.importedAt).toLocaleDateString('ja-JP')} 取り込み）。シフトが変わったら、もう一度 .ics を取り込むと上書きされます。`
+      : 'まだ取り込んだ予定はありません。';
+    document.getElementById('evClear').classList.toggle('hidden', !state.events.length);
+
+    let html = '', lastDay = null;
+    for (const ev of upcoming) {
+      const key = new Date(Math.max(ev.start, today0)).toDateString();
+      if (key !== lastDay) {
+        lastDay = key;
+        const isToday = key === now.toDateString();
+        html += `<li class="day-head${isToday ? ' today' : ''}">${fmtDate(Math.max(ev.start, today0))}${isToday ? ' 今日' : ''}</li>`;
+      }
+      html += `<li>
+        <span class="sw" style="background:${ev.color}"></span>
+        <div class="grow">
+          <div class="name">${escapeHtml(ev.name)}</div>
+          <div class="meta">${fmtRange(ev.start, ev.end)}（${fmtDur((ev.end - ev.start) / 60000)}）</div>
+        </div>
+        <button class="ghost" data-evdel="${ev.id}">削除</button>
+      </li>`;
+    }
+    document.getElementById('evList').innerHTML = html;
+  };
+
+  document.getElementById('evList').addEventListener('click', (e) => {
+    const id = e.target.dataset.evdel;
+    if (!id) return;
+    state.events = state.events.filter((ev) => String(ev.id) !== id);
+    save(); renderEvents(); render();
+  });
+  document.getElementById('evClear').addEventListener('click', () => {
+    if (!confirm('カレンダーから取り込んだ予定をすべて削除しますか？')) return;
+    state.events = [];
+    save(); renderEvents(); render();
+  });
+
+  // 日付が変わったら一覧を更新
+  let lastDate = new Date().toDateString();
+  setInterval(() => {
+    const d = new Date().toDateString();
+    if (d !== lastDate) { lastDate = d; renderEvents(); renderList(); }
+  }, 30000);
+
   // ---------- タブ ----------
   const setMode = (mode) => {
     state.mode = mode; save();
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
-    document.getElementById('editor').classList.toggle('hidden', mode !== 'free');
+    document.querySelectorAll('.free-only').forEach((n) => n.classList.toggle('hidden', mode !== 'free'));
     render();
   };
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
   renderList();
+  renderEvents();
   setMode(state.mode);
   setInterval(render, 1000);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
