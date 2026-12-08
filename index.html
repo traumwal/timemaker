@@ -41,13 +41,6 @@
   h1 { font-size: 1.4rem; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0 0 20px; font-size: .9rem; }
 
-  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-  .tabs button {
-    flex: 1; padding: 10px; border: 1px solid var(--line); background: var(--card);
-    color: var(--text); border-radius: 10px; font-size: .95rem; cursor: pointer;
-  }
-  .tabs button[aria-selected="true"] { border-color: var(--text); font-weight: 600; }
-
   .card {
     background: var(--card); border: 1px solid var(--line); border-radius: 16px;
     padding: 20px; margin-bottom: 16px;
@@ -108,17 +101,12 @@
   <h1>TimeMaker</h1>
   <p class="sub" id="today"></p>
 
-  <div class="tabs" role="tablist">
-    <button role="tab" data-mode="simple" aria-selected="true">① 今日の残り時間</button>
-    <button role="tab" data-mode="free" aria-selected="false">② 自由に使える時間</button>
-  </div>
-
   <!-- 表示 -->
   <section class="card">
     <div class="hero">
       <svg class="ring" viewBox="0 0 260 260" id="ring" aria-label="24時間の円グラフ"></svg>
       <div>
-        <p class="big-label" id="bigLabel">今日が終わるまで</p>
+        <p class="big-label">今日あと自由に使える時間</p>
         <p class="big" id="big">--</p>
         <div class="bar" id="bar"></div>
         <div class="legend" id="legend"></div>
@@ -127,8 +115,8 @@
     </div>
   </section>
 
-  <!-- 固定予定の編集（モード②のみ） -->
-  <section class="card hidden" id="editor">
+  <!-- 固定予定の編集 -->
+  <section class="card" id="editor">
     <h2>固定の予定（バイト・仕事・睡眠など）</h2>
     <form id="form">
       <div class="row">
@@ -163,7 +151,6 @@
       if (s && Array.isArray(s.items)) return s;
     } catch (e) {}
     return {
-      mode: 'simple',
       items: [
         { id: 1, name: '睡眠', start: 23 * 60 + 30, end: 7 * 60, days: [0,1,2,3,4,5,6], color: '#7b6fd6' },
         { id: 2, name: 'バイト', start: 17 * 60, end: 22 * 60, days: [1,3,5], color: '#e0974f' },
@@ -250,13 +237,13 @@
   };
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
-  const drawRing = (nowMin, segs, mode) => {
+  const drawRing = (nowMin, segs) => {
     const svg = document.getElementById('ring');
     svg.replaceChildren();
     // 背景（未来＝自由時間）
     svg.appendChild(arc(0, DAY, css('--free')));
     // 固定予定
-    if (mode === 'free') for (const g of segs) svg.appendChild(arc(g.s, g.e, g.item.color));
+    for (const g of segs) svg.appendChild(arc(g.s, g.e, g.item.color));
     // 過去（グレーで上塗り）
     if (nowMin > 0) svg.appendChild(arc(0, nowMin, css('--past'), 0.92));
     // 目盛り
@@ -287,7 +274,6 @@
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
     const left = DAY - nowMin;
-    const mode = state.mode;
     const segs = segmentsForToday(now);
 
     document.getElementById('today').textContent =
@@ -298,38 +284,25 @@
     const stats = document.getElementById('stats');
     const legend = document.getElementById('legend');
 
-    if (mode === 'simple') {
-      document.getElementById('bigLabel').textContent = '今日が終わるまで';
-      big.innerHTML = fmtDur(left, true);
-      bar.innerHTML = `<span style="width:${pct(nowMin)};background:var(--past)"></span><span style="width:${pct(left)};background:var(--free)"></span>`;
-      legend.innerHTML = lg(css('--past'), '経過') + lg(css('--free'), '残り');
-      stats.innerHTML =
-        stat('経過した時間', fmtDur(nowMin)) +
-        stat('残りの割合', `${((left / DAY) * 100).toFixed(1)}%`) +
-        stat('1日の長さ', '24時間00分');
-    } else {
-      const fixedTotal = unionLength(segs);
-      const fixedLeft = unionLength(segs, nowMin, DAY);
-      const freeTotal = DAY - fixedTotal;
-      const freeLeft = left - fixedLeft;
-      const freePast = nowMin - unionLength(segs, 0, nowMin);
-      document.getElementById('bigLabel').textContent = '今日あと自由に使える時間';
-      big.innerHTML = fmtDur(freeLeft, true);
-      bar.innerHTML =
-        `<span style="width:${pct(nowMin)};background:var(--past)"></span>` +
-        `<span style="width:${pct(fixedLeft)};background:#8a8a92"></span>` +
-        `<span style="width:${pct(freeLeft)};background:var(--free)"></span>`;
-      const names = [...new Map(segs.map((g) => [g.item.id, g.item])).values()];
-      legend.innerHTML = lg(css('--past'), '経過') + lg('#8a8a92', 'これからの固定予定') + lg(css('--free'), '自由時間') +
-        names.map((it) => lg(it.color, escapeHtml(it.name))).join('');
-      stats.innerHTML =
-        stat('今日の残り（全体）', fmtDur(left)) +
-        stat('これからの固定予定', fmtDur(fixedLeft)) +
-        stat('今日の自由時間（合計）', fmtDur(freeTotal)) +
-        stat('今日の固定予定（合計）', fmtDur(fixedTotal)) +
-        stat('自由時間のうち経過', fmtDur(freePast));
-    }
-    drawRing(nowMin, segs, mode);
+    const fixedTotal = unionLength(segs);
+    const fixedLeft = unionLength(segs, nowMin, DAY);
+    const freeTotal = DAY - fixedTotal;
+    const freeLeft = left - fixedLeft;
+    const freePast = nowMin - unionLength(segs, 0, nowMin);
+    big.innerHTML = fmtDur(freeLeft, true);
+    bar.innerHTML =
+      `<span style="width:${pct(nowMin)};background:var(--past)"></span>` +
+      `<span style="width:${pct(fixedLeft)};background:#8a8a92"></span>` +
+      `<span style="width:${pct(freeLeft)};background:var(--free)"></span>`;
+    const names = [...new Map(segs.map((g) => [g.item.id, g.item])).values()];
+    legend.innerHTML = lg(css('--past'), '経過') + lg('#8a8a92', 'これからの固定予定') + lg(css('--free'), '自由時間') +
+      names.map((it) => lg(it.color, escapeHtml(it.name))).join('');
+    stats.innerHTML =
+      stat('これからの固定予定', fmtDur(fixedLeft)) +
+      stat('今日の自由時間（合計）', fmtDur(freeTotal)) +
+      stat('今日の固定予定（合計）', fmtDur(fixedTotal)) +
+      stat('自由時間のうち経過', fmtDur(freePast));
+    drawRing(nowMin, segs);
   };
 
   // ---------- 予定エディタ ----------
@@ -409,17 +382,8 @@
     }
   });
 
-  // ---------- タブ ----------
-  const setMode = (mode) => {
-    state.mode = mode; save();
-    document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
-    document.getElementById('editor').classList.toggle('hidden', mode !== 'free');
-    render();
-  };
-  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
-
   renderList();
-  setMode(state.mode);
+  render();
   setInterval(render, 1000);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 })();
