@@ -298,7 +298,6 @@
     legend.innerHTML = lg(css('--past'), '経過') + lg('#8a8a92', 'これからの固定予定') + lg(css('--free'), '自由時間') +
       names.map((it) => lg(it.color, escapeHtml(it.name))).join('');
     stats.innerHTML =
-      stat('今日の残り（全体）', fmtDur(left)) +
       stat('これからの固定予定', fmtDur(fixedLeft)) +
       stat('今日の自由時間（合計）', fmtDur(freeTotal)) +
       stat('今日の固定予定（合計）', fmtDur(fixedTotal)) +
