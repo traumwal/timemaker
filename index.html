@@ -4,102 +4,104 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TimeMaker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;500;700&display=swap">
 <style>
-  :root {
-    --bg: #f6f5f2;
-    --card: #ffffff;
-    --text: #1d1d1f;
-    --muted: #6e6e73;
-    --line: #e3e1dc;
-    --past: #d9d6cf;
-    --free: #2f9e6e;
-    --accent: #e0574f;
-    --track: #efede8;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #141416;
-      --card: #1e1e21;
-      --text: #f2f2f2;
-      --muted: #9a9aa0;
-      --line: #2e2e33;
-      --past: #3a3a40;
-      --free: #3fbf87;
-      --accent: #ff6b61;
-      --track: #26262a;
-    }
-  }
   * { box-sizing: border-box; }
+  html { background: var(--bg); }
   body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
-    line-height: 1.5;
+    margin: 0; min-height: 100vh; position: relative; overflow-x: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font-body); line-height: 1.55;
   }
-  main { max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; }
-  h1 { font-size: 1.4rem; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 20px; font-size: .9rem; }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 16px 96px; position: relative; z-index: 1; }
 
-  .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-    padding: 20px; margin-bottom: 16px;
-  }
-  .hero { display: grid; grid-template-columns: 260px 1fr; gap: 24px; align-items: center; }
-  @media (max-width: 640px) { .hero { grid-template-columns: 1fr; justify-items: center; } }
-  svg.ring { width: 100%; max-width: 260px; height: auto; display: block; }
+  .ink-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .ink-layer.front { z-index: 2; }
+  .ink-layer > div { position: absolute; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); }
+  .ink-layer svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  @media (max-width: 640px) { .ink-layer > div { scale: .6; } }
+
+  header.top { margin-bottom: 28px; position: relative; }
+  h1 { font-family: var(--font-display); margin: 0; line-height: 1.1; }
+  .sub { color: var(--muted); margin: 6px 0 0; font-size: .9rem; }
+
+  .card { position: relative; background: var(--card); padding: 22px; margin-bottom: 22px; }
+  .hero { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: center; }
+  @media (max-width: 640px) { .hero { grid-template-columns: 1fr; justify-items: center; } .hero > div { width: 100%; } }
+  svg.ring { width: 100%; max-width: 260px; height: auto; display: block; font-family: var(--font-display); }
 
   .big-label { color: var(--muted); font-size: .85rem; margin: 0; }
-  .big { font-size: clamp(2.2rem, 7vw, 3.2rem); font-weight: 700; font-variant-numeric: tabular-nums; margin: 0 0 4px; letter-spacing: .01em; }
-  .big small { font-size: .45em; font-weight: 500; color: var(--muted); margin-left: 2px; }
-  .bar { height: 10px; background: var(--track); border-radius: 99px; overflow: hidden; display: flex; margin: 12px 0 6px; }
+  .big { font-family: var(--font-display); font-size: clamp(2.3rem, 7vw, 3.4rem); font-weight: 700; font-variant-numeric: tabular-nums; margin: 0 0 4px; letter-spacing: .01em; line-height: 1.2; }
+  .big small { font-size: .42em; font-weight: 500; color: var(--muted); margin: 0 2px; font-family: var(--font-body); }
+  .bar { height: 10px; background: var(--track); overflow: hidden; display: flex; margin: 12px 0 6px; }
   .bar > span { display: block; height: 100%; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
-  .stat { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .stat { position: relative; padding: 10px 12px; }
   .stat .k { color: var(--muted); font-size: .78rem; }
   .stat .v { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .8rem; color: var(--muted); margin-top: 10px; }
-  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .legend i { display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px; border-radius: 50% 45% 55% 40%; }
 
-  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  h2 { font-family: var(--font-display); font-size: 1.15rem; margin: 0 0 14px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   input[type="text"], input[type="time"] {
-    padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
-    background: var(--bg); color: var(--text); font-size: .95rem;
+    padding: 8px 10px; border: 1px solid var(--line); background: var(--input, var(--bg)); color: var(--text);
+    font-size: .95rem; font-family: inherit;
   }
   input[type="text"] { flex: 1 1 140px; min-width: 0; }
-  input[type="color"] { width: 38px; height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--bg); }
-  .days { display: flex; gap: 4px; flex-wrap: wrap; }
+  input[type="color"] { width: 38px; height: 36px; border: 1px solid var(--line); padding: 2px; background: var(--input, var(--bg)); }
+  .days { display: flex; gap: 5px; flex-wrap: wrap; }
   .days label { cursor: pointer; }
   .days input { display: none; }
-  .days span {
-    display: inline-block; width: 32px; text-align: center; padding: 5px 0; border-radius: 8px;
-    border: 1px solid var(--line); font-size: .85rem; color: var(--muted);
-  }
-  .days input:checked + span { background: var(--text); color: var(--card); border-color: var(--text); }
-  button.primary, button.ghost {
-    padding: 8px 14px; border-radius: 8px; font-size: .9rem; cursor: pointer;
-  }
-  button.primary { background: var(--text); color: var(--card); border: 1px solid var(--text); }
+  .days span { display: inline-block; width: 32px; text-align: center; padding: 5px 0; border: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+  button.primary, button.ghost { padding: 8px 16px; font-size: .9rem; cursor: pointer; font-family: inherit; position: relative; }
   button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
-  .list { list-style: none; padding: 0; margin: 16px 0 0; }
-  .list li {
-    display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line);
-  }
+  .list { list-style: none; padding: 0; margin: 18px 0 0; }
+  .list li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
   .list li.off { opacity: .45; }
-  .list .sw { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+  .list .sw { width: 14px; height: 14px; flex: none; border-radius: 48% 52% 40% 60% / 55% 45% 55% 45%; }
   .list .name { font-weight: 600; }
   .list .meta { color: var(--muted); font-size: .82rem; }
   .list .grow { flex: 1; min-width: 0; }
   .empty { color: var(--muted); font-size: .9rem; margin-top: 12px; }
   .hidden { display: none !important; }
-  .note { color: var(--muted); font-size: .8rem; margin-top: 8px; }
+  .note { color: var(--muted); font-size: .8rem; margin-top: 10px; }
+
+  :root {
+    --bg: #0f0e13; --card: #19181f; --text: #f6f3ff; --muted: #a29fb2; --line: #2e2b38;
+    --past: #35323f; --free: #b6ff3b; --accent: #ff2e88; --track: #26232e; --fixed: #6d6a7c; --input: #121117;
+    --font-body: "M PLUS 1p", system-ui, sans-serif;
+    --font-display: "Dela Gothic One", system-ui, sans-serif;
+  }
+  main { padding-top: 120px; }
+  .drip-top { position: absolute; left: 50%; width: 100vw; transform: translateX(-50%); top: 0; height: 150px; z-index: 2; pointer-events: none; }
+  .drip-top svg { width: 100%; height: 100%; display: block; }
+  h1 { font-size: clamp(2.8rem, 10vw, 5rem); font-weight: 400; color: var(--free); letter-spacing: .01em;
+       text-shadow: 0 0 18px rgba(182,255,59,.35), 4px 4px 0 var(--accent); transform: rotate(-2deg); transform-origin: left; }
+  .sub { color: #e7e3f5; font-weight: 500; }
+  .card { border-radius: 26px; border: 2px solid var(--line); box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 20px 40px rgba(0,0,0,.45); }
+  .card:first-of-type { border-color: rgba(182,255,59,.5); }
+  svg.ring { filter: drop-shadow(0 0 10px rgba(182,255,59,.28)); }
+  .big { color: var(--free); font-weight: 400; text-shadow: 0 0 22px rgba(182,255,59,.4); }
+  .bar { height: 12px; border-radius: 99px; }
+  .stat { border: 1px solid var(--line); border-radius: 16px; background: #1f1d27; padding-right: 30px; }
+  .stat::after { content: ""; position: absolute; right: 10px; top: 10px; width: 10px; height: 10px; border-radius: 50% 40% 60% 45%; background: var(--accent); box-shadow: 8px 6px 0 -3px var(--accent), -6px 9px 0 -4px var(--accent); }
+  .stat:nth-child(2)::after { background: var(--free); box-shadow: 8px 6px 0 -3px var(--free), -6px 9px 0 -4px var(--free); }
+  .stat:nth-child(3)::after { background: #22d3ee; box-shadow: 8px 6px 0 -3px #22d3ee, -6px 9px 0 -4px #22d3ee; }
+  .stat:nth-child(4)::after { background: #ffb020; box-shadow: 8px 6px 0 -3px #ffb020, -6px 9px 0 -4px #ffb020; }
+  h2 { font-weight: 400; font-size: 1.2rem; color: var(--accent); }
+  input[type="text"], input[type="time"], input[type="color"] { border-radius: 12px; color-scheme: dark; }
+  .days span { border-radius: 12px; }
+  .days input:checked + span { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 0 12px rgba(255,46,136,.5); }
+  button.primary { background: var(--free); color: #10120a; border: 0; border-radius: 99px; font-weight: 700; box-shadow: 0 0 16px rgba(182,255,59,.4); }
+  button.ghost { border-radius: 99px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>TimeMaker</h1>
-  <p class="sub" id="today"></p>
+  <div class="drip-top" id="dripTop"></div><header class="top"><h1>TimeMaker</h1><p class="sub" id="today"></p></header>
 
   <!-- 表示 -->
   <section class="card">
@@ -292,10 +294,10 @@
     big.innerHTML = fmtDur(freeLeft, true);
     bar.innerHTML =
       `<span style="width:${pct(nowMin)};background:var(--past)"></span>` +
-      `<span style="width:${pct(fixedLeft)};background:#8a8a92"></span>` +
+      `<span style="width:${pct(fixedLeft)};background:var(--fixed)"></span>` +
       `<span style="width:${pct(freeLeft)};background:var(--free)"></span>`;
     const names = [...new Map(segs.map((g) => [g.item.id, g.item])).values()];
-    legend.innerHTML = lg(css('--past'), '経過') + lg('#8a8a92', 'これからの固定予定') + lg(css('--free'), '自由時間') +
+    legend.innerHTML = lg(css('--past'), '経過') + lg(css('--fixed'), 'これからの固定予定') + lg(css('--free'), '自由時間') +
       names.map((it) => lg(it.color, escapeHtml(it.name))).join('');
     stats.innerHTML =
       stat('これからの固定予定', fmtDur(fixedLeft)) +
@@ -387,6 +389,218 @@
   setInterval(render, 1000);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 })();
+</script>
+<script>
+/*
+ * InkSplat — インクの飛び散り・垂れ・しみを SVG で手続き的に生成する小さなヘルパー。
+ * シード値から毎回同じ形を作るので、リロードしても模様は変わりません。
+ *
+ *   InkSplat.scatter([{ x: '90%', y: 80, size: 380, color: '#111', seed: 3 }, ...])
+ *   InkSplat.svg({ seed: 7, color: '#1c2340', mirror: true })   // ロールシャッハ風
+ *   InkSplat.drips({ seed: 2, color: '#ff2e88', width: 1200 })   // 垂れ
+ */
+(function (global) {
+  const NS = 'http://www.w3.org/2000/svg';
+
+  // xorshift 乱数（シード固定）
+  const rng = (seed) => {
+    let s = (Math.imul(seed + 1, 2654435761) >>> 0) || 1;
+    return () => {
+      s ^= s << 13; s >>>= 0;
+      s ^= s >>> 17;
+      s ^= s << 5; s >>>= 0;
+      return s / 4294967296;
+    };
+  };
+  const f = (n) => n.toFixed(1);
+
+  // 閉じた点列を Catmull-Rom で滑らかなパスにする
+  const smoothClosed = (pts) => {
+    const n = pts.length;
+    let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${f(c1[0])},${f(c1[1])} ${f(c2[0])},${f(c2[1])} ${f(p2[0])},${f(p2[1])}`;
+    }
+    return d + 'Z';
+  };
+
+  // viewBox 0 0 200 200、中心 (100,100) の飛び散り 1 つ分の図形（SVG 文字列）
+  const splatShapes = (seed, o = {}) => {
+    const r = rng(seed);
+    const base = o.base ?? 40;
+    const n = 20 + Math.floor(r() * 10);
+    const spikes = o.spikes ?? 7;
+    const spikeAt = new Set();
+    while (spikeAt.size < Math.min(spikes, n - 2)) spikeAt.add(Math.floor(r() * n));
+
+    const pts = [];
+    const tips = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.15;
+      if (spikeAt.has(i)) {
+        // 細い指のような飛び出し
+        const far = base * (1.35 + r() * 0.75);
+        const w = 0.05 + r() * 0.05;
+        pts.push([100 + Math.cos(a - w) * base * 0.95, 100 + Math.sin(a - w) * base * 0.95]);
+        pts.push([100 + Math.cos(a) * far, 100 + Math.sin(a) * far]);
+        pts.push([100 + Math.cos(a + w) * base * 0.95, 100 + Math.sin(a + w) * base * 0.95]);
+        tips.push([a, far]);
+      } else {
+        const rad = base * (0.8 + r() * 0.32);
+        pts.push([100 + Math.cos(a) * rad, 100 + Math.sin(a) * rad]);
+      }
+    }
+    let out = `<path d="${smoothClosed(pts)}"/>`;
+
+    // 指の先の玉
+    for (const [a, far] of tips) {
+      if (r() < 0.55) {
+        const d = far + 4 + r() * 10;
+        out += `<circle cx="${f(100 + Math.cos(a) * d)}" cy="${f(100 + Math.sin(a) * d)}" r="${f(1.5 + r() * 3)}"/>`;
+      }
+    }
+    // 周囲の飛沫
+    const drops = o.drops ?? 16;
+    for (let i = 0; i < drops; i++) {
+      const a = r() * Math.PI * 2;
+      const d = base * 1.25 + Math.pow(r(), 0.8) * (92 - base * 1.25);
+      const rad = Math.max(0.7, (7.5 - (d - base) / 7) * (0.35 + r() * 0.65));
+      const x = 100 + Math.cos(a) * d, y = 100 + Math.sin(a) * d;
+      if (r() < 0.3) {
+        // 放射方向に伸びた飛沫
+        out += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rad * 2.4)}" ry="${f(rad * 0.7)}" transform="rotate(${f((a * 180) / Math.PI)} ${f(x)} ${f(y)})"/>`;
+      } else {
+        out += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(rad)}"/>`;
+      }
+    }
+    return out;
+  };
+
+  // 共通フィルタを 1 度だけ文書に入れる
+  let defsReady = false;
+  const ensureDefs = () => {
+    if (defsReady) return;
+    defsReady = true;
+    const holder = document.createElementNS(NS, 'svg');
+    holder.setAttribute('width', '0');
+    holder.setAttribute('height', '0');
+    holder.setAttribute('aria-hidden', 'true');
+    holder.style.position = 'absolute';
+    holder.innerHTML = `
+      <defs>
+        <!-- 紙ににじんだ輪郭 -->
+        <filter id="ink-rough" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="4" result="n"/>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+        <!-- 強めのにじみ（筆の枠線など） -->
+        <filter id="ink-brush" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.02 0.09" numOctaves="4" seed="9" result="n"/>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+        <!-- 水彩のにじみ -->
+        <filter id="ink-wash" x="-20%" y="-20%" width="140%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="4" seed="2" result="n"/>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="18" xChannelSelector="R" yChannelSelector="G" result="d"/>
+          <feGaussianBlur in="d" stdDeviation="1.2"/>
+        </filter>
+      </defs>`;
+    document.body.prepend(holder);
+  };
+
+  // 飛び散り 1 つの <svg> 文字列
+  const svg = (o = {}) => {
+    ensureDefs();
+    const seed = o.seed ?? 1;
+    const color = o.color ?? '#111';
+    const filter = o.filter === false ? '' : ` filter="url(#${o.filter || 'ink-rough'})"`;
+    let shapes = splatShapes(seed, o);
+    if (o.mirror) {
+      // 左右反転したコピーと重ねて左右対称のしみにする
+      shapes = `<g transform="translate(-16 0)">${shapes}</g><g transform="translate(200 0) scale(-1 1) translate(-16 0)">${shapes}</g>`;
+    }
+    const rim = o.rim
+      ? `<g fill="none" stroke="${o.rim}" stroke-width="1.4" opacity=".55">${shapes}</g>`
+      : '';
+    return `<svg viewBox="0 0 200 200" xmlns="${NS}" aria-hidden="true"><g fill="${color}"${filter}>${shapes}${rim}</g></svg>`;
+  };
+
+  // 上から垂れるペンキの帯
+  const drips = (o = {}) => {
+    ensureDefs();
+    const r = rng(o.seed ?? 1);
+    const W = o.width ?? 1200, band = o.band ?? 18, maxLen = o.maxLen ?? 90;
+    let d = `M0,0H${W}V${band}`;
+    const circles = [];
+    let x = W;
+    // 右から左へ下辺をたどりながら垂れを作る
+    while (x > 0) {
+      const gap = 18 + r() * 70;
+      x -= gap;
+      if (x <= 10) break;
+      const w = 6 + r() * 16;
+      const len = band + 8 + Math.pow(r(), 1.6) * maxLen;
+      const yWave = band + (r() - 0.5) * 4;
+      d += `L${f(x + w / 2 + 4)},${f(yWave)}`;
+      d += `Q${f(x + w / 2)},${f(yWave)} ${f(x + w / 2)},${f(yWave + 6)}`;
+      d += `L${f(x + w / 2 - 1)},${f(len)}`;
+      d += `A${f(w / 2)},${f(w / 2)} 0 0 1 ${f(x - w / 2 + 1)},${f(len)}`;
+      d += `L${f(x - w / 2)},${f(yWave + 6)}`;
+      d += `Q${f(x - w / 2)},${f(yWave)} ${f(x - w / 2 - 4)},${f(yWave)}`;
+      if (r() < 0.35) circles.push(`<circle cx="${f(x)}" cy="${f(len + 10 + r() * 16)}" r="${f(w * 0.28)}"/>`);
+      x -= w;
+    }
+    d += `L0,${band}Z`;
+    const H = band + maxLen + 40;
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" xmlns="${NS}" aria-hidden="true"><g fill="${o.color || '#111'}" filter="url(#ink-rough)"><path d="${d}"/>${circles.join('')}</g></svg>`;
+  };
+
+  // ページ全体（body 基準）に飛び散りを配置する
+  // item: { x, y, size, color, seed, rot, opacity, front, blend, ...svg オプション }
+  const scatter = (items) => {
+    ensureDefs();
+    const layers = {};
+    const layer = (front) => {
+      const k = front ? 'front' : 'back';
+      if (!layers[k]) {
+        const el = document.createElement('div');
+        el.className = `ink-layer ${k}`;
+        el.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(el);
+        layers[k] = el;
+      }
+      return layers[k];
+    };
+    const unit = (v) => (typeof v === 'number' ? `${v}px` : v);
+    for (const it of items) {
+      const box = document.createElement('div');
+      box.style.left = unit(it.x);
+      box.style.top = unit(it.y);
+      box.style.width = box.style.height = unit(it.size ?? 200);
+      box.style.setProperty('--rot', `${it.rot ?? 0}deg`);
+      if (it.opacity != null) box.style.opacity = it.opacity;
+      if (it.blend) box.style.mixBlendMode = it.blend;
+      box.innerHTML = svg(it);
+      layer(it.front).appendChild(box);
+    }
+  };
+
+  global.InkSplat = { svg, drips, scatter };
+})(window);
+</script>
+<script>
+  document.getElementById('dripTop').innerHTML = InkSplat.drips({ seed: 5, color: '#ff2e88', width: 1400, band: 26, maxLen: 100 });
+  InkSplat.scatter([
+    { x: '4%',  y: 300, size: 420, color: '#ff2e88', seed: 3, rot: 20, spikes: 9 },
+    { x: '97%', y: 380, size: 360, color: '#22d3ee', seed: 15, rot: -30 },
+    { x: '92%', y: 900, size: 460, color: '#b6ff3b', seed: 27, rot: 60, spikes: 10 },
+    { x: '6%',  y: 1000, size: 300, color: '#ffb020', seed: 9, rot: -10 },
+    { x: '52%', y: 1320, size: 260, color: '#ff2e88', seed: 19, rot: 140 },
+    { x: '80%', y: 190, size: 90, color: '#b6ff3b', seed: 2, front: true, base: 16, drops: 12 },
+  ]);
 </script>
 </body>
 </html>
