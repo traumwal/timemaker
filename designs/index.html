@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeMaker — インクデザイン案</title>
+<style>
+  body { margin: 0; background: #ebe8e1; color: #1d1d1f; font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 1320px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  p.lead { margin: 0 0 24px; color: #6e6e73; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  figure { margin: 0; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,.06); }
+  .frame { height: 560px; overflow: hidden; position: relative; }
+  iframe { width: 200%; height: 1120px; border: 0; transform: scale(.5); transform-origin: 0 0; pointer-events: none; }
+  figcaption { padding: 14px 16px 16px; }
+  figcaption b { display: block; font-size: 1.05rem; }
+  figcaption span { color: #6e6e73; font-size: .88rem; }
+  figcaption a { display: inline-block; margin-top: 8px; color: #1d1d1f; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>インクをぶちまけたデザイン案</h1>
+  <p class="lead">どれも実際に動くページです。「開く」でフルサイズ表示。予定データは本体と同じ localStorage を共有します。</p>
+  <div class="grid">
+    <figure><div class="frame"><iframe src="sumi.html" title="墨"></iframe></div>
+      <figcaption><b>1. 墨 SUMI</b><span>和紙の上に墨と朱をはねさせた書道風。枠線も筆でにじませています。</span><br><a href="sumi.html">開く →</a></figcaption></figure>
+    <figure><div class="frame"><iframe src="neon.html" title="ネオンドリップ"></iframe></div>
+      <figcaption><b>2. NEON DRIP</b><span>黒地に蛍光ペンキ。上端から垂れるピンクと、四方に飛んだ原色のしぶき。</span><br><a href="neon.html">開く →</a></figcaption></figure>
+    <figure><div class="frame"><iframe src="blot.html" title="インクブロット"></iframe></div>
+      <figcaption><b>3. INK BLOT</b><span>ブルーブラックの万年筆インク。左右対称のロールシャッハ風しみと、雑誌のような余白。</span><br><a href="blot.html">開く →</a></figcaption></figure>
+    <figure><div class="frame"><iframe src="bleed.html" title="にじみ"></iframe></div>
+      <figcaption><b>4. にじみ BLEED</b><span>水彩インクが紙ににじんだやわらかい雰囲気。カードはすりガラス。</span><br><a href="bleed.html">開く →</a></figcaption></figure>
+  </div>
+</main>
+</body>
+</html>

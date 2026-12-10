@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeMaker — 墨 SUMI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; min-height: 100vh; position: relative; overflow-x: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font-body); line-height: 1.55;
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 16px 96px; position: relative; z-index: 1; }
+
+  .ink-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .ink-layer.front { z-index: 2; }
+  .ink-layer > div { position: absolute; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); }
+  .ink-layer svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  @media (max-width: 640px) { .ink-layer > div { scale: .6; } }
+
+  header.top { margin-bottom: 28px; position: relative; }
+  h1 { font-family: var(--font-display); margin: 0; line-height: 1.1; }
+  .sub { color: var(--muted); margin: 6px 0 0; font-size: .9rem; }
+
+  .card { position: relative; background: var(--card); padding: 22px; margin-bottom: 22px; }
+  .hero { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: center; }
+  @media (max-width: 640px) { .hero { grid-template-columns: 1fr; justify-items: center; } .hero > div { width: 100%; } }
+  svg.ring { width: 100%; max-width: 260px; height: auto; display: block; font-family: var(--font-display); }
+
+  .big-label { color: var(--muted); font-size: .85rem; margin: 0; }
+  .big { font-family: var(--font-display); font-size: clamp(2.3rem, 7vw, 3.4rem); font-weight: 700; font-variant-numeric: tabular-nums; margin: 0 0 4px; letter-spacing: .01em; line-height: 1.2; }
+  .big small { font-size: .42em; font-weight: 500; color: var(--muted); margin: 0 2px; font-family: var(--font-body); }
+  .bar { height: 10px; background: var(--track); overflow: hidden; display: flex; margin: 12px 0 6px; }
+  .bar > span { display: block; height: 100%; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+  .stat { position: relative; padding: 10px 12px; }
+  .stat .k { color: var(--muted); font-size: .78rem; }
+  .stat .v { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .8rem; color: var(--muted); margin-top: 10px; }
+  .legend i { display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px; border-radius: 50% 45% 55% 40%; }
+
+  h2 { font-family: var(--font-display); font-size: 1.15rem; margin: 0 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input[type="text"], input[type="time"] {
+    padding: 8px 10px; border: 1px solid var(--line); background: var(--input, var(--bg)); color: var(--text);
+    font-size: .95rem; font-family: inherit;
+  }
+  input[type="text"] { flex: 1 1 140px; min-width: 0; }
+  input[type="color"] { width: 38px; height: 36px; border: 1px solid var(--line); padding: 2px; background: var(--input, var(--bg)); }
+  .days { display: flex; gap: 5px; flex-wrap: wrap; }
+  .days label { cursor: pointer; }
+  .days input { display: none; }
+  .days span { display: inline-block; width: 32px; text-align: center; padding: 5px 0; border: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+  button.primary, button.ghost { padding: 8px 16px; font-size: .9rem; cursor: pointer; font-family: inherit; position: relative; }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .list { list-style: none; padding: 0; margin: 18px 0 0; }
+  .list li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
+  .list li.off { opacity: .45; }
+  .list .sw { width: 14px; height: 14px; flex: none; border-radius: 48% 52% 40% 60% / 55% 45% 55% 45%; }
+  .list .name { font-weight: 600; }
+  .list .meta { color: var(--muted); font-size: .82rem; }
+  .list .grow { flex: 1; min-width: 0; }
+  .empty { color: var(--muted); font-size: .9rem; margin-top: 12px; }
+  .hidden { display: none !important; }
+  .note { color: var(--muted); font-size: .8rem; margin-top: 10px; }
+
+  :root {
+    --bg: #f2ece0; --card: rgba(250,246,237,.9); --text: #1b1813; --muted: #7b7266; --line: #d6cbb7;
+    --past: #d3c8b4; --free: #27497a; --accent: #c73a22; --track: #e4d9c6; --fixed: #6f665a; --input: #fbf8f1;
+    --font-body: "Zen Kaku Gothic New", system-ui, sans-serif;
+    --font-display: "Yuji Syuku", "Shippori Mincho", serif;
+  }
+  body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .35 0 0 0 0 .25 0 0 0 .10 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  header.top { display: flex; align-items: center; gap: 18px; }
+  h1 { font-size: clamp(2.6rem, 9vw, 4.2rem); font-weight: 400; letter-spacing: .02em; text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg), 0 0 18px var(--bg); }
+  .hanko {
+    flex: none; width: 58px; height: 58px; display: grid; place-items: center;
+    color: #f7efe2; background: var(--accent); font-family: var(--font-display); font-size: 1.9rem;
+    border-radius: 6px 9px 5px 8px; transform: rotate(-6deg); filter: url(#ink-brush); box-shadow: 0 0 0 3px var(--accent);
+    border: 2px solid #f7efe2;
+  }
+  .card::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    border: 3px solid var(--text); border-radius: 18px 26px 14px 30px / 24px 14px 28px 18px;
+    filter: url(#ink-brush); opacity: .9;
+  }
+  .card { border-radius: 18px 26px 14px 30px / 24px 14px 28px 18px; }
+  svg.ring { filter: url(#ink-rough); }
+  .big { color: var(--free); font-weight: 400; }
+  .bar { height: 12px; border-radius: 3px; filter: url(#ink-rough); }
+  .stat { background: rgba(255,255,255,.45); border-left: 4px solid var(--text); border-radius: 2px 10px 10px 2px; }
+  .stat:nth-child(2) { border-left-color: var(--free); }
+  .stat:nth-child(1) { border-left-color: var(--accent); }
+  h2 { font-weight: 400; font-size: 1.45rem; }
+  h2::after { content: ""; display: block; width: 120px; height: 7px; margin-top: 4px; background: var(--text); border-radius: 50% 40% 60% 30%; filter: url(#ink-brush); }
+  input[type="text"], input[type="time"], input[type="color"] { border-radius: 4px; }
+  .days span { border-radius: 50%; width: 34px; height: 34px; line-height: 22px; }
+  .days input:checked + span { background: var(--text); color: var(--bg); border-color: var(--text); border-radius: 46% 54% 50% 50% / 58% 42% 56% 44%; filter: url(#ink-rough); }
+  button.primary { background: transparent; color: #f7efe2; border: 0; isolation: isolate; padding: 9px 22px; }
+  button.primary::before { content: ""; position: absolute; inset: -2px -4px; z-index: -1; background: var(--accent); border-radius: 40% 55% 45% 60% / 60% 45% 55% 40%; filter: url(#ink-brush); }
+  button.ghost { border-radius: 30px 24px 28px 22px; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top"><span class="hanko">時</span><div><h1>時間の墨</h1><p class="sub" id="today"></p></div></header>
+
+  <!-- 表示 -->
+  <section class="card">
+    <div class="hero">
+      <svg class="ring" viewBox="0 0 260 260" id="ring" aria-label="24時間の円グラフ"></svg>
+      <div>
+        <p class="big-label">今日あと自由に使える時間</p>
+        <p class="big" id="big">--</p>
+        <div class="bar" id="bar"></div>
+        <div class="legend" id="legend"></div>
+        <div class="stats" id="stats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 固定予定の編集 -->
+  <section class="card" id="editor">
+    <h2>固定の予定（バイト・仕事・睡眠など）</h2>
+    <form id="form">
+      <div class="row">
+        <input type="text" id="fName" placeholder="例：バイト" required>
+        <input type="time" id="fStart" value="09:00" required>
+        <span>〜</span>
+        <input type="time" id="fEnd" value="17:00" required>
+        <input type="color" id="fColor" value="#4f7fe0" title="色">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="days" id="fDays"></div>
+        <button class="primary" type="submit" id="fSubmit">追加</button>
+        <button class="ghost hidden" type="button" id="fCancel">キャンセル</button>
+      </div>
+      <p class="note">終了が開始より前なら日付をまたぐ予定として扱います（例：睡眠 23:00〜7:00）。</p>
+    </form>
+    <ul class="list" id="list"></ul>
+    <p class="empty hidden" id="empty">まだ予定がありません。上のフォームから追加してください。</p>
+  </section>
+</main>
+
+<script>
+(() => {
+  const DAY = 24 * 60; // 分
+  const DOW = ['日', '月', '火', '水', '木', '金', '土'];
+  const KEY = 'timemaker.v1';
+
+  // ---------- 状態 ----------
+  const load = () => {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.items)) return s;
+    } catch (e) {}
+    return {
+      items: [
+        { id: 1, name: '睡眠', start: 23 * 60 + 30, end: 7 * 60, days: [0,1,2,3,4,5,6], color: '#7b6fd6' },
+        { id: 2, name: 'バイト', start: 17 * 60, end: 22 * 60, days: [1,3,5], color: '#e0974f' },
+      ],
+    };
+  };
+  const state = load();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+  let editingId = null;
+
+  // ---------- 時間ユーティリティ ----------
+  const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+  const toHHMM = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  const fmtDur = (min, withSec) => {
+    min = Math.max(0, min);
+    const h = Math.floor(min / 60);
+    const m = Math.floor(min % 60);
+    if (withSec) {
+      const s = Math.floor((min * 60) % 60);
+      return `${h}<small>時間</small>${String(m).padStart(2, '0')}<small>分</small>${String(s).padStart(2, '0')}<small>秒</small>`;
+    }
+    return `${h}時間${String(m).padStart(2, '0')}分`;
+  };
+
+  // 今日(0〜1440分)に占める固定予定の区間を返す。
+  // 日付またぎの予定は「今日始まる分(start〜24:00)」と「昨日始まって今日に食い込む分(0:00〜end)」に分ける。
+  const segmentsForToday = (now) => {
+    const dow = now.getDay();
+    const yesterday = (dow + 6) % 7;
+    const segs = [];
+    for (const it of state.items) {
+      if (it.start === it.end) continue;
+      if (it.end > it.start) {
+        if (it.days.includes(dow)) segs.push({ s: it.start, e: it.end, item: it });
+      } else {
+        if (it.days.includes(dow)) segs.push({ s: it.start, e: DAY, item: it });
+        if (it.days.includes(yesterday)) segs.push({ s: 0, e: it.end, item: it });
+      }
+    }
+    return segs.sort((a, b) => a.s - b.s);
+  };
+
+  // 重なりを除いた区間の合計（[from, to) の範囲内）
+  const unionLength = (segs, from = 0, to = DAY) => {
+    const clipped = segs
+      .map(({ s, e }) => [Math.max(s, from), Math.min(e, to)])
+      .filter(([s, e]) => e > s)
+      .sort((a, b) => a[0] - b[0]);
+    let total = 0, curS = null, curE = null;
+    for (const [s, e] of clipped) {
+      if (curE === null || s > curE) {
+        if (curE !== null) total += curE - curS;
+        curS = s; curE = e;
+      } else curE = Math.max(curE, e);
+    }
+    if (curE !== null) total += curE - curS;
+    return total;
+  };
+
+  // ---------- SVG 円グラフ ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  const C = 130, R = 104, W = 26;
+  const polar = (min, r) => {
+    const a = (min / DAY) * Math.PI * 2 - Math.PI / 2; // 0時を真上に
+    return [C + r * Math.cos(a), C + r * Math.sin(a)];
+  };
+  const arc = (s, e, color, opacity = 1) => {
+    if (e - s >= DAY) e = s + DAY - 0.01;
+    const [x1, y1] = polar(s, R), [x2, y2] = polar(e, R);
+    const large = e - s > DAY / 2 ? 1 : 0;
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', `M ${x1} ${y1} A ${R} ${R} 0 ${large} 1 ${x2} ${y2}`);
+    p.setAttribute('fill', 'none');
+    p.setAttribute('stroke', color);
+    p.setAttribute('stroke-width', W);
+    p.setAttribute('opacity', opacity);
+    return p;
+  };
+  const el = (tag, attrs, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  const drawRing = (nowMin, segs) => {
+    const svg = document.getElementById('ring');
+    svg.replaceChildren();
+    // 背景（未来＝自由時間）
+    svg.appendChild(arc(0, DAY, css('--free')));
+    // 固定予定
+    for (const g of segs) svg.appendChild(arc(g.s, g.e, g.item.color));
+    // 過去（グレーで上塗り）
+    if (nowMin > 0) svg.appendChild(arc(0, nowMin, css('--past'), 0.92));
+    // 目盛り
+    for (let h = 0; h < 24; h++) {
+      const [x1, y1] = polar(h * 60, R + W / 2 + 2);
+      const [x2, y2] = polar(h * 60, R + W / 2 + (h % 6 === 0 ? 9 : 5));
+      svg.appendChild(el('line', { x1, y1, x2, y2, stroke: css('--muted'), 'stroke-width': h % 6 === 0 ? 1.6 : 0.8 }));
+    }
+    for (const h of [0, 6, 12, 18]) {
+      const [x, y] = polar(h * 60, R - W / 2 - 12);
+      svg.appendChild(el('text', { x, y, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': 11, fill: css('--muted') }, String(h)));
+    }
+    // 現在時刻の針
+    const [nx1, ny1] = polar(nowMin, R - W / 2 - 4);
+    const [nx2, ny2] = polar(nowMin, R + W / 2 + 4);
+    svg.appendChild(el('line', { x1: nx1, y1: ny1, x2: nx2, y2: ny2, stroke: css('--accent'), 'stroke-width': 3, 'stroke-linecap': 'round' }));
+    // 中央
+    svg.appendChild(el('text', { x: C, y: C - 6, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 700, fill: css('--text') }, toHHMM(Math.floor(nowMin))));
+    svg.appendChild(el('text', { x: C, y: C + 18, 'text-anchor': 'middle', 'font-size': 11, fill: css('--muted') }, '現在時刻'));
+  };
+
+  // ---------- 描画 ----------
+  const pct = (v) => `${(v / DAY) * 100}%`;
+  const stat = (k, v) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  const lg = (color, label) => `<span><i style="background:${color}"></i>${label}</span>`;
+
+  const render = () => {
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    const left = DAY - nowMin;
+    const segs = segmentsForToday(now);
+
+    document.getElementById('today').textContent =
+      `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日（${DOW[now.getDay()]}）・1日は24時間`;
+
+    const big = document.getElementById('big');
+    const bar = document.getElementById('bar');
+    const stats = document.getElementById('stats');
+    const legend = document.getElementById('legend');
+
+    const fixedTotal = unionLength(segs);
+    const fixedLeft = unionLength(segs, nowMin, DAY);
+    const freeTotal = DAY - fixedTotal;
+    const freeLeft = left - fixedLeft;
+    const freePast = nowMin - unionLength(segs, 0, nowMin);
+    big.innerHTML = fmtDur(freeLeft, true);
+    bar.innerHTML =
+      `<span style="width:${pct(nowMin)};background:var(--past)"></span>` +
+      `<span style="width:${pct(fixedLeft)};background:var(--fixed)"></span>` +
+      `<span style="width:${pct(freeLeft)};background:var(--free)"></span>`;
+    const names = [...new Map(segs.map((g) => [g.item.id, g.item])).values()];
+    legend.innerHTML = lg(css('--past'), '経過') + lg(css('--fixed'), 'これからの固定予定') + lg(css('--free'), '自由時間') +
+      names.map((it) => lg(it.color, escapeHtml(it.name))).join('');
+    stats.innerHTML =
+      stat('これからの固定予定', fmtDur(fixedLeft)) +
+      stat('今日の自由時間（合計）', fmtDur(freeTotal)) +
+      stat('今日の固定予定（合計）', fmtDur(fixedTotal)) +
+      stat('自由時間のうち経過', fmtDur(freePast));
+    drawRing(nowMin, segs);
+  };
+
+  // ---------- 予定エディタ ----------
+  const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const daysBox = document.getElementById('fDays');
+  daysBox.innerHTML = DOW.map((d, i) => `<label><input type="checkbox" value="${i}" checked><span>${d}</span></label>`).join('');
+  const form = document.getElementById('form');
+  const fName = document.getElementById('fName');
+  const fStart = document.getElementById('fStart');
+  const fEnd = document.getElementById('fEnd');
+  const fColor = document.getElementById('fColor');
+  const fSubmit = document.getElementById('fSubmit');
+  const fCancel = document.getElementById('fCancel');
+
+  const daysText = (days) => {
+    if (days.length === 7) return '毎日';
+    const s = [...days].sort().join(',');
+    if (s === '1,2,3,4,5') return '平日';
+    if (s === '0,6') return '土日';
+    return days.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DOW[d]).join('・');
+  };
+
+  const renderList = () => {
+    const list = document.getElementById('list');
+    const today = new Date().getDay();
+    list.innerHTML = state.items.map((it) => {
+      const dur = (it.end - it.start + DAY) % DAY;
+      const on = it.days.includes(today) || (it.end < it.start && it.days.includes((today + 6) % 7));
+      return `<li class="${on ? '' : 'off'}">
+        <span class="sw" style="background:${it.color}"></span>
+        <div class="grow">
+          <div class="name">${escapeHtml(it.name)}</div>
+          <div class="meta">${toHHMM(it.start)}〜${toHHMM(it.end)}（${fmtDur(dur)}）・${daysText(it.days)}${on ? '' : '・今日はなし'}</div>
+        </div>
+        <button class="ghost" data-edit="${it.id}">編集</button>
+        <button class="ghost" data-del="${it.id}">削除</button>
+      </li>`;
+    }).join('');
+    document.getElementById('empty').classList.toggle('hidden', state.items.length > 0);
+  };
+
+  const resetForm = () => {
+    editingId = null;
+    form.reset();
+    fStart.value = '09:00'; fEnd.value = '17:00'; fColor.value = '#4f7fe0';
+    daysBox.querySelectorAll('input').forEach((c) => (c.checked = true));
+    fSubmit.textContent = '追加';
+    fCancel.classList.add('hidden');
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const days = [...daysBox.querySelectorAll('input:checked')].map((c) => Number(c.value));
+    if (!days.length) { alert('曜日を1つ以上選んでください'); return; }
+    const data = { name: fName.value.trim() || '予定', start: toMin(fStart.value), end: toMin(fEnd.value), days, color: fColor.value };
+    if (data.start === data.end) { alert('開始と終了が同じです'); return; }
+    if (editingId != null) Object.assign(state.items.find((i) => i.id === editingId), data);
+    else state.items.push({ id: Date.now(), ...data });
+    save(); resetForm(); renderList(); render();
+  });
+  fCancel.addEventListener('click', resetForm);
+
+  document.getElementById('list').addEventListener('click', (e) => {
+    const del = e.target.dataset.del, edit = e.target.dataset.edit;
+    if (del) {
+      state.items = state.items.filter((i) => String(i.id) !== del);
+      if (String(editingId) === del) resetForm();
+      save(); renderList(); render();
+    } else if (edit) {
+      const it = state.items.find((i) => String(i.id) === edit);
+      editingId = it.id;
+      fName.value = it.name; fStart.value = toHHMM(it.start); fEnd.value = toHHMM(it.end); fColor.value = it.color;
+      daysBox.querySelectorAll('input').forEach((c) => (c.checked = it.days.includes(Number(c.value))));
+      fSubmit.textContent = '更新';
+      fCancel.classList.remove('hidden');
+      fName.focus();
+    }
+  });
+
+  renderList();
+  render();
+  setInterval(render, 1000);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+})();
+</script>
+<script src="ink-splat.js"></script>
+<script>
+  InkSplat.scatter([
+    { x: '94%', y: 70,  size: 460, color: '#1b1813', seed: 11, rot: 25, spikes: 9 },
+    { x: '78%', y: 250, size: 90,  color: '#1b1813', seed: 4 },
+    { x: '3%',  y: 640, size: 380, color: '#1b1813', seed: 21, rot: -40, opacity: .92 },
+    { x: '14%', y: 470, size: 70,  color: '#c73a22', seed: 6, rot: 10 },
+    { x: '99%', y: 980, size: 300, color: '#c73a22', seed: 33, rot: 80, opacity: .85 },
+    { x: '60%', y: 1180, size: 130, color: '#1b1813', seed: 8, rot: 0, opacity: .8 },
+    { x: '85%', y: 420, size: 64,  color: '#1b1813', seed: 41, front: true, drops: 10, base: 18 },
+    { x: '9%',  y: 330, size: 54,  color: '#1b1813', seed: 42, front: true, drops: 8, base: 16 },
+  ]);
+</script>
+</body>
+</html>
