@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeMaker — 影絵 KAGE-E</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; min-height: 100vh; position: relative; overflow-x: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font-body); line-height: 1.55;
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 16px 96px; position: relative; z-index: 1; }
+
+  .ink-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .ink-layer.front { z-index: 2; }
+  .ink-layer > div { position: absolute; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); }
+  .ink-layer svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  @media (max-width: 640px) { .ink-layer > div { scale: .6; } }
+
+  header.top { margin-bottom: 28px; position: relative; }
+  h1 { font-family: var(--font-display); margin: 0; line-height: 1.1; }
+  .sub { color: var(--muted); margin: 6px 0 0; font-size: .9rem; }
+
+  .card { position: relative; background: var(--card); padding: 22px; margin-bottom: 22px; }
+  .hero { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: center; }
+  @media (max-width: 640px) { .hero { grid-template-columns: 1fr; justify-items: center; } .hero > div { width: 100%; } }
+  svg.ring { width: 100%; max-width: 260px; height: auto; display: block; font-family: var(--font-display); }
+
+  .big-label { color: var(--muted); font-size: .85rem; margin: 0; }
+  .big { font-family: var(--font-display); font-size: clamp(2.3rem, 7vw, 3.4rem); font-weight: 700; font-variant-numeric: tabular-nums; margin: 0 0 4px; letter-spacing: .01em; line-height: 1.2; }
+  .big small { font-size: .42em; font-weight: 500; color: var(--muted); margin: 0 2px; font-family: var(--font-body); }
+  .bar { height: 10px; background: var(--track); overflow: hidden; display: flex; margin: 12px 0 6px; }
+  .bar > span { display: block; height: 100%; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+  .stat { position: relative; padding: 10px 12px; }
+  .stat .k { color: var(--muted); font-size: .78rem; }
+  .stat .v { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .8rem; color: var(--muted); margin-top: 10px; }
+  .legend i { display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px; border-radius: 50% 45% 55% 40%; }
+
+  h2 { font-family: var(--font-display); font-size: 1.15rem; margin: 0 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input[type="text"], input[type="time"] {
+    padding: 8px 10px; border: 1px solid var(--line); background: var(--input, var(--bg)); color: var(--text);
+    font-size: .95rem; font-family: inherit;
+  }
+  input[type="text"] { flex: 1 1 140px; min-width: 0; }
+  input[type="color"] { width: 38px; height: 36px; border: 1px solid var(--line); padding: 2px; background: var(--input, var(--bg)); }
+  .days { display: flex; gap: 5px; flex-wrap: wrap; }
+  .days label { cursor: pointer; }
+  .days input { display: none; }
+  .days span { display: inline-block; width: 32px; text-align: center; padding: 5px 0; border: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+  button.primary, button.ghost { padding: 8px 16px; font-size: .9rem; cursor: pointer; font-family: inherit; position: relative; }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .list { list-style: none; padding: 0; margin: 18px 0 0; }
+  .list li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
+  .list li.off { opacity: .45; }
+  .list .sw { width: 14px; height: 14px; flex: none; border-radius: 48% 52% 40% 60% / 55% 45% 55% 45%; }
+  .list .name { font-weight: 600; }
+  .list .meta { color: var(--muted); font-size: .82rem; }
+  .list .grow { flex: 1; min-width: 0; }
+  .empty { color: var(--muted); font-size: .9rem; margin-top: 12px; }
+  .hidden { display: none !important; }
+  .note { color: var(--muted); font-size: .8rem; margin-top: 10px; }
+
+  :root {
+    --bg: #f2a54e; --card: rgba(255,236,200,.62); --text: #1c1009; --muted: #6a4426; --line: rgba(28,16,9,.18);
+    --past: #e2bb87; --free: #1c1009; --accent: #b3261e; --track: rgba(28,16,9,.12); --fixed: #8a5a33; --input: rgba(255,244,222,.75);
+    --font-body: "Zen Kaku Gothic New", system-ui, sans-serif;
+    --font-display: "Kaisei Decol", serif;
+  }
+  body { background: radial-gradient(ellipse 65% 55% at var(--kx, 50%) 38%, var(--k1, #ffe2a8) 0%, var(--k2, #f7b866) 45%, var(--k3, #d9772f) 80%, var(--k4, #a8501d) 100%); }
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .35 0 0 0 0 .25 0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .scene { position: absolute; left: 0; right: 0; pointer-events: none; z-index: 0; }
+  .scene svg { width: 100%; height: 100%; display: block; }
+  .scene.bottom { bottom: 0; height: 300px; }
+  .scene.branch { top: 0; left: auto; right: 0; width: min(520px, 70vw); height: 360px; }
+  .scene.bottom svg, .scene.branch svg { filter: blur(.7px); }
+  h1, .sub { color: var(--hdr, var(--text)); transition: color 1s; }
+  h1 { font-size: clamp(2.6rem, 9vw, 4rem); font-weight: 700; letter-spacing: .1em; }
+  .card { border-radius: 6px; border: 1px solid rgba(28,16,9,.15); backdrop-filter: blur(3px); box-shadow: 0 0 0 6px rgba(255,236,200,.18); }
+  main { padding-bottom: 260px; }
+  .big { font-weight: 700; }
+  .stat { border-bottom: 1px solid var(--line); }
+  h2 { font-weight: 700; }
+  .days input:checked + span { background: var(--text); color: #ffe7bd; border-color: var(--text); }
+  button.primary { background: var(--text); color: #ffe7bd; border: 1px solid var(--text); border-radius: 4px; }
+  input[type="text"], input[type="time"], input[type="color"] { border-radius: 4px; }
+
+  .orb { position: absolute; width: 90px; height: 90px; border-radius: 50%; z-index: 0; pointer-events: none; transform: translate(-50%, -50%); }
+  .orb.sun { background: radial-gradient(circle, #fffbe6 0 40%, rgba(255,240,190,.6) 55%, transparent 72%); }
+  .orb.moon { background: radial-gradient(circle at 40% 40%, #fbf7ea 0 45%, #e8e2cc 55%, transparent 58%); box-shadow: 0 0 60px 20px rgba(220,230,255,.25); }
+  .scene.shade { filter: blur(5px); opacity: .28; transform-origin: 50% 100%; }
+  .scene.branch.shade { transform-origin: 100% 0; }
+  .card { box-shadow: var(--sx) var(--sy) var(--sb) rgba(28,16,9,var(--so)), 0 0 0 6px rgba(255,236,200,.18) !important; }
+
+  .sun-demo { position: fixed; right: 16px; bottom: 16px; z-index: 20; padding: 9px 16px; border-radius: 99px; cursor: pointer;
+              font: 600 .85rem/1 var(--font-body); background: var(--text); color: var(--bg); border: 0;
+              box-shadow: 0 6px 20px rgba(0,0,0,.25); font-variant-numeric: tabular-nums; }
+  .card { transition: box-shadow 1s linear; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top"><h1>影絵の時</h1><p class="sub" id="today"></p></header>
+
+  <!-- 表示 -->
+  <section class="card">
+    <div class="hero">
+      <svg class="ring" viewBox="0 0 260 260" id="ring" aria-label="24時間の円グラフ"></svg>
+      <div>
+        <p class="big-label">今日あと自由に使える時間</p>
+        <p class="big" id="big">--</p>
+        <div class="bar" id="bar"></div>
+        <div class="legend" id="legend"></div>
+        <div class="stats" id="stats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 固定予定の編集 -->
+  <section class="card" id="editor">
+    <h2>固定の予定（バイト・仕事・睡眠など）</h2>
+    <form id="form">
+      <div class="row">
+        <input type="text" id="fName" placeholder="例：バイト" required>
+        <input type="time" id="fStart" value="09:00" required>
+        <span>〜</span>
+        <input type="time" id="fEnd" value="17:00" required>
+        <input type="color" id="fColor" value="#4f7fe0" title="色">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="days" id="fDays"></div>
+        <button class="primary" type="submit" id="fSubmit">追加</button>
+        <button class="ghost hidden" type="button" id="fCancel">キャンセル</button>
+      </div>
+      <p class="note">終了が開始より前なら日付をまたぐ予定として扱います（例：睡眠 23:00〜7:00）。</p>
+    </form>
+    <ul class="list" id="list"></ul>
+    <p class="empty hidden" id="empty">まだ予定がありません。上のフォームから追加してください。</p>
+  </section>
+</main>
+
+<script>
+(() => {
+  const DAY = 24 * 60; // 分
+  const DOW = ['日', '月', '火', '水', '木', '金', '土'];
+  const KEY = 'timemaker.v1';
+
+  // ---------- 状態 ----------
+  const load = () => {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.items)) return s;
+    } catch (e) {}
+    return {
+      items: [
+        { id: 1, name: '睡眠', start: 23 * 60 + 30, end: 7 * 60, days: [0,1,2,3,4,5,6], color: '#7b6fd6' },
+        { id: 2, name: 'バイト', start: 17 * 60, end: 22 * 60, days: [1,3,5], color: '#e0974f' },
+      ],
+    };
+  };
+  const state = load();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+  let editingId = null;
+
+  // ---------- 時間ユーティリティ ----------
+  const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+  const toHHMM = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  const fmtDur = (min, withSec) => {
+    min = Math.max(0, min);
+    const h = Math.floor(min / 60);
+    const m = Math.floor(min % 60);
+    if (withSec) {
+      const s = Math.floor((min * 60) % 60);
+      return `${h}<small>時間</small>${String(m).padStart(2, '0')}<small>分</small>${String(s).padStart(2, '0')}<small>秒</small>`;
+    }
+    return `${h}時間${String(m).padStart(2, '0')}分`;
+  };
+
+  // 今日(0〜1440分)に占める固定予定の区間を返す。
+  // 日付またぎの予定は「今日始まる分(start〜24:00)」と「昨日始まって今日に食い込む分(0:00〜end)」に分ける。
+  const segmentsForToday = (now) => {
+    const dow = now.getDay();
+    const yesterday = (dow + 6) % 7;
+    const segs = [];
+    for (const it of state.items) {
+      if (it.start === it.end) continue;
+      if (it.end > it.start) {
+        if (it.days.includes(dow)) segs.push({ s: it.start, e: it.end, item: it });
+      } else {
+        if (it.days.includes(dow)) segs.push({ s: it.start, e: DAY, item: it });
+        if (it.days.includes(yesterday)) segs.push({ s: 0, e: it.end, item: it });
+      }
+    }
+    return segs.sort((a, b) => a.s - b.s);
+  };
+
+  // 重なりを除いた区間の合計（[from, to) の範囲内）
+  const unionLength = (segs, from = 0, to = DAY) => {
+    const clipped = segs
+      .map(({ s, e }) => [Math.max(s, from), Math.min(e, to)])
+      .filter(([s, e]) => e > s)
+      .sort((a, b) => a[0] - b[0]);
+    let total = 0, curS = null, curE = null;
+    for (const [s, e] of clipped) {
+      if (curE === null || s > curE) {
+        if (curE !== null) total += curE - curS;
+        curS = s; curE = e;
+      } else curE = Math.max(curE, e);
+    }
+    if (curE !== null) total += curE - curS;
+    return total;
+  };
+
+  // ---------- SVG 円グラフ ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  const C = 130, R = 104, W = 26;
+  const polar = (min, r) => {
+    const a = (min / DAY) * Math.PI * 2 - Math.PI / 2; // 0時を真上に
+    return [C + r * Math.cos(a), C + r * Math.sin(a)];
+  };
+  const arc = (s, e, color, opacity = 1) => {
+    if (e - s >= DAY) e = s + DAY - 0.01;
+    const [x1, y1] = polar(s, R), [x2, y2] = polar(e, R);
+    const large = e - s > DAY / 2 ? 1 : 0;
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', `M ${x1} ${y1} A ${R} ${R} 0 ${large} 1 ${x2} ${y2}`);
+    p.setAttribute('fill', 'none');
+    p.setAttribute('stroke', color);
+    p.setAttribute('stroke-width', W);
+    p.setAttribute('opacity', opacity);
+    return p;
+  };
+  const el = (tag, attrs, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  const drawRing = (nowMin, segs) => {
+    const svg = document.getElementById('ring');
+    svg.replaceChildren();
+    // 背景（未来＝自由時間）
+    svg.appendChild(arc(0, DAY, css('--free')));
+    // 固定予定
+    for (const g of segs) svg.appendChild(arc(g.s, g.e, g.item.color));
+    // 過去（グレーで上塗り）
+    if (nowMin > 0) svg.appendChild(arc(0, nowMin, css('--past'), 0.92));
+    // 目盛り
+    for (let h = 0; h < 24; h++) {
+      const [x1, y1] = polar(h * 60, R + W / 2 + 2);
+      const [x2, y2] = polar(h * 60, R + W / 2 + (h % 6 === 0 ? 9 : 5));
+      svg.appendChild(el('line', { x1, y1, x2, y2, stroke: css('--muted'), 'stroke-width': h % 6 === 0 ? 1.6 : 0.8 }));
+    }
+    for (const h of [0, 6, 12, 18]) {
+      const [x, y] = polar(h * 60, R - W / 2 - 12);
+      svg.appendChild(el('text', { x, y, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': 11, fill: css('--muted') }, String(h)));
+    }
+    // 現在時刻の針
+    const [nx1, ny1] = polar(nowMin, R - W / 2 - 4);
+    const [nx2, ny2] = polar(nowMin, R + W / 2 + 4);
+    svg.appendChild(el('line', { x1: nx1, y1: ny1, x2: nx2, y2: ny2, stroke: css('--accent'), 'stroke-width': 3, 'stroke-linecap': 'round' }));
+    // 中央
+    svg.appendChild(el('text', { x: C, y: C - 6, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 700, fill: css('--text') }, toHHMM(Math.floor(nowMin))));
+    svg.appendChild(el('text', { x: C, y: C + 18, 'text-anchor': 'middle', 'font-size': 11, fill: css('--muted') }, '現在時刻'));
+  };
+
+  // ---------- 描画 ----------
+  const pct = (v) => `${(v / DAY) * 100}%`;
+  const stat = (k, v) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  const lg = (color, label) => `<span><i style="background:${color}"></i>${label}</span>`;
+
+  const render = () => {
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    const left = DAY - nowMin;
+    const segs = segmentsForToday(now);
+
+    document.getElementById('today').textContent =
+      `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日（${DOW[now.getDay()]}）・1日は24時間`;
+
+    const big = document.getElementById('big');
+    const bar = document.getElementById('bar');
+    const stats = document.getElementById('stats');
+    const legend = document.getElementById('legend');
+
+    const fixedTotal = unionLength(segs);
+    const fixedLeft = unionLength(segs, nowMin, DAY);
+    const freeTotal = DAY - fixedTotal;
+    const freeLeft = left - fixedLeft;
+    const freePast = nowMin - unionLength(segs, 0, nowMin);
+    big.innerHTML = fmtDur(freeLeft, true);
+    bar.innerHTML =
+      `<span style="width:${pct(nowMin)};background:var(--past)"></span>` +
+      `<span style="width:${pct(fixedLeft)};background:var(--fixed)"></span>` +
+      `<span style="width:${pct(freeLeft)};background:var(--free)"></span>`;
+    const names = [...new Map(segs.map((g) => [g.item.id, g.item])).values()];
+    legend.innerHTML = lg(css('--past'), '経過') + lg(css('--fixed'), 'これからの固定予定') + lg(css('--free'), '自由時間') +
+      names.map((it) => lg(it.color, escapeHtml(it.name))).join('');
+    stats.innerHTML =
+      stat('これからの固定予定', fmtDur(fixedLeft)) +
+      stat('今日の自由時間（合計）', fmtDur(freeTotal)) +
+      stat('今日の固定予定（合計）', fmtDur(fixedTotal)) +
+      stat('自由時間のうち経過', fmtDur(freePast));
+    drawRing(nowMin, segs);
+  };
+
+  // ---------- 予定エディタ ----------
+  const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const daysBox = document.getElementById('fDays');
+  daysBox.innerHTML = DOW.map((d, i) => `<label><input type="checkbox" value="${i}" checked><span>${d}</span></label>`).join('');
+  const form = document.getElementById('form');
+  const fName = document.getElementById('fName');
+  const fStart = document.getElementById('fStart');
+  const fEnd = document.getElementById('fEnd');
+  const fColor = document.getElementById('fColor');
+  const fSubmit = document.getElementById('fSubmit');
+  const fCancel = document.getElementById('fCancel');
+
+  const daysText = (days) => {
+    if (days.length === 7) return '毎日';
+    const s = [...days].sort().join(',');
+    if (s === '1,2,3,4,5') return '平日';
+    if (s === '0,6') return '土日';
+    return days.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DOW[d]).join('・');
+  };
+
+  const renderList = () => {
+    const list = document.getElementById('list');
+    const today = new Date().getDay();
+    list.innerHTML = state.items.map((it) => {
+      const dur = (it.end - it.start + DAY) % DAY;
+      const on = it.days.includes(today) || (it.end < it.start && it.days.includes((today + 6) % 7));
+      return `<li class="${on ? '' : 'off'}">
+        <span class="sw" style="background:${it.color}"></span>
+        <div class="grow">
+          <div class="name">${escapeHtml(it.name)}</div>
+          <div class="meta">${toHHMM(it.start)}〜${toHHMM(it.end)}（${fmtDur(dur)}）・${daysText(it.days)}${on ? '' : '・今日はなし'}</div>
+        </div>
+        <button class="ghost" data-edit="${it.id}">編集</button>
+        <button class="ghost" data-del="${it.id}">削除</button>
+      </li>`;
+    }).join('');
+    document.getElementById('empty').classList.toggle('hidden', state.items.length > 0);
+  };
+
+  const resetForm = () => {
+    editingId = null;
+    form.reset();
+    fStart.value = '09:00'; fEnd.value = '17:00'; fColor.value = '#4f7fe0';
+    daysBox.querySelectorAll('input').forEach((c) => (c.checked = true));
+    fSubmit.textContent = '追加';
+    fCancel.classList.add('hidden');
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const days = [...daysBox.querySelectorAll('input:checked')].map((c) => Number(c.value));
+    if (!days.length) { alert('曜日を1つ以上選んでください'); return; }
+    const data = { name: fName.value.trim() || '予定', start: toMin(fStart.value), end: toMin(fEnd.value), days, color: fColor.value };
+    if (data.start === data.end) { alert('開始と終了が同じです'); return; }
+    if (editingId != null) Object.assign(state.items.find((i) => i.id === editingId), data);
+    else state.items.push({ id: Date.now(), ...data });
+    save(); resetForm(); renderList(); render();
+  });
+  fCancel.addEventListener('click', resetForm);
+
+  document.getElementById('list').addEventListener('click', (e) => {
+    const del = e.target.dataset.del, edit = e.target.dataset.edit;
+    if (del) {
+      state.items = state.items.filter((i) => String(i.id) !== del);
+      if (String(editingId) === del) resetForm();
+      save(); renderList(); render();
+    } else if (edit) {
+      const it = state.items.find((i) => String(i.id) === edit);
+      editingId = it.id;
+      fName.value = it.name; fStart.value = toHHMM(it.start); fEnd.value = toHHMM(it.end); fColor.value = it.color;
+      daysBox.querySelectorAll('input').forEach((c) => (c.checked = it.days.includes(Number(c.value))));
+      fSubmit.textContent = '更新';
+      fCancel.classList.remove('hidden');
+      fName.focus();
+    }
+  });
+
+  renderList();
+  render();
+  setInterval(render, 1000);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+})();
+</script>
+<script>
+(() => {
+  // ---- 太陽（夜は月）の位置を現在時刻から求め、影に反映する ----
+  // 簡易モデル: 6時に東（左）から昇り、12時に南中、18時に西（右）へ沈む。夜は月が同じ軌道を通る。
+  // ?t=16:30 で時刻を固定、右下のボタンで 1 日を 30 秒に早送りできます。
+  const Sun = (() => {
+    const fixed = new URLSearchParams(location.search).get('t');
+    let demo = null;
+    const now = () => {
+      if (demo) return new Date(demo.from + ((performance.now() - demo.start) / 30000) * 86400000);
+      if (fixed && /^\d{1,2}:\d{2}$/.test(fixed)) { const [H, M] = fixed.split(':').map(Number); const d = new Date(); d.setHours(H, M, 0, 0); return d; }
+      return new Date();
+    };
+    const state = () => {
+      const d = now();
+      const h = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+      const day = h >= 6 && h < 18;
+      const p = day ? (h - 6) / 12 : ((h + 6) % 24) / 12;   // 軌道上の進み具合 0〜1
+      const az = (p - 0.5) * Math.PI;                       // -90°(東) 〜 +90°(西)
+      const elev = Math.sin(p * Math.PI);                   // 0(地平線) 〜 1(南中)
+      const len = Math.min(4, 1 / Math.max(elev, 0.25));    // 影の長さ 1〜4（低いほど長い）
+      const night = day ? 0 : Math.min(1, elev * 4);        // 夜の深さ（日没直後は 0）
+      return { d, h, day, p, az, elev, len, night, dx: -Math.sin(az) * len, dy: 0.35 + len * 0.3 };
+    };
+    const subs = [];
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'sun-demo';
+    const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const tick = () => {
+      const s = state(), r = document.documentElement.style;
+      r.setProperty('--sx', `${(s.dx * 9).toFixed(1)}px`);
+      r.setProperty('--sy', `${(s.dy * 9).toFixed(1)}px`);
+      r.setProperty('--sb', `${(8 + s.len * 7).toFixed(0)}px`);
+      r.setProperty('--so', (s.day ? 0.16 + 0.22 * s.elev : 0.1).toFixed(2));
+      btn.textContent = demo ? `⏸ ${hhmm(s.d)}` : '⏩ 1日を早送り';
+      subs.forEach((fn) => fn(s));
+    };
+    let timer = setInterval(tick, 1000);
+    btn.addEventListener('click', () => {
+      demo = demo ? null : { start: performance.now(), from: now().getTime() };
+      clearInterval(timer); timer = setInterval(tick, demo ? 60 : 1000); tick();
+    });
+    document.body.appendChild(btn);
+    return { on: (fn) => { subs.push(fn); tick(); }, state };
+  })();
+  const mix = (a, b, t) => '#' + a.match(/\w\w/g).map((x, i) => Math.round(parseInt(x, 16) + (parseInt(b.slice(1).match(/\w\w/g)[i], 16) - parseInt(x, 16)) * t).toString(16).padStart(2, '0')).join('');
+
+  const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(5);
+  const f = (n) => n.toFixed(1);
+  // 地面・すすき・うさぎのシルエット
+  let grass = '', susuki = '';
+  for (let x = 0; x < 1400; x += 6 + rnd() * 8) {
+    const h = 20 + rnd() * 50, lean = (rnd() - .5) * 30;
+    grass += `<path d="M${f(x)},300 q${f(lean / 2)},${f(-h / 2)} ${f(lean)},${f(-h)} l3,${f(h)}z"/>`;
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = 60 + rnd() * 1300, h = 120 + rnd() * 120, lean = 30 + rnd() * 50;
+    susuki += `<path d="M${f(x)},300 q${f(lean * .3)},${f(-h * .6)} ${f(lean)},${f(-h)}" stroke-width="2.2"/>`;
+    // 穂：先端付近から、垂れ下がるように細い毛を広げる
+    for (let k = 0; k < 22; k++) {
+      const t = .72 + rnd() * .28, px = x + lean * t * t, py = 300 - h * t;
+      const ang = -1.1 + rnd() * 1.6 + (t - .72) * -1.2, L = 14 + rnd() * 22;
+      const ex = Math.cos(ang) * L + 6, ey = -Math.sin(ang) * L * .6 + L * .5;
+      susuki += `<path d="M${f(px)},${f(py)} q${f(ex * .6)},${f(ey * .2 - 4)} ${f(ex)},${f(ey)}" stroke-width="${f(.8 + rnd() * .7)}"/>`;
+    }
+  }
+  const rabbit = `<g transform="translate(980 196) scale(1.05)">
+    <ellipse cx="0" cy="62" rx="54" ry="40"/><circle cx="48" cy="28" r="26"/>
+    <path d="M44,8 C30,-40 26,-70 40,-74 C52,-72 56,-36 56,6 Z"/><path d="M58,8 C62,-34 74,-62 86,-58 C94,-50 78,-20 66,10 Z"/>
+    <circle cx="-54" cy="56" r="12"/><ellipse cx="22" cy="100" rx="26" ry="8"/></g>`;
+  const bottom = document.createElement('div');
+  bottom.className = 'scene bottom';
+  bottom.innerHTML = `<svg viewBox="0 0 1400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path d="M0,240 C200,200 380,250 600,225 C820,200 1000,245 1400,215 L1400,300 L0,300Z" fill="#1c1009" opacity=".35"/>
+    <g fill="#1c1009"><path d="M0,280 C300,262 700,290 1400,270 L1400,300 L0,300Z"/>${grass}${rabbit}</g>
+    <g stroke="#1c1009" fill="none" stroke-linecap="round">${susuki}</g></svg>`;
+  const bottomShade = bottom.cloneNode(true); bottomShade.classList.add('shade');
+  document.body.append(bottomShade, bottom);
+  // 右上から垂れる枝と葉
+  let br = '';
+  const grow = (x, y, a, len, w, depth) => {
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+    br += `<path d="M${f(x)},${f(y)} L${f(x2)},${f(y2)}" stroke-width="${f(w)}"/>`;
+    if (depth === 0) { br += `<ellipse cx="${f(x2)}" cy="${f(y2)}" rx="14" ry="6" transform="rotate(${f(a * 57.3 + 30)} ${f(x2)} ${f(y2)})" stroke="none"/>`; return; }
+    for (let i = 0; i < 2; i++) grow(x2, y2, a + (rnd() - .5) * 1.1 + (i ? .35 : -.35), len * (.68 + rnd() * .12), w * .66, depth - 1);
+    if (depth < 3) br += `<ellipse cx="${f(x2)}" cy="${f(y2)}" rx="12" ry="5" transform="rotate(${f(rnd() * 180)} ${f(x2)} ${f(y2)})" stroke="none"/>`;
+  };
+  grow(540, -10, 2.55, 110, 14, 6);
+  const branchEl = document.createElement('div');
+  branchEl.className = 'scene branch';
+  branchEl.innerHTML = `<svg viewBox="0 0 520 360" preserveAspectRatio="xMaxYMin meet" aria-hidden="true"><g stroke="#1c1009" fill="#1c1009" stroke-linecap="round">${br}</g></svg>`;
+  const branchShade = branchEl.cloneNode(true); branchShade.classList.add('shade');
+  document.body.append(branchShade, branchEl);
+
+  // 太陽（夜は月）が空を横切り、空の色と、背景に映る影絵の影が変わる
+  const orb = document.createElement('div');
+  document.body.appendChild(orb);
+  Sun.on((s) => {
+    orb.className = `orb ${s.day ? 'sun' : 'moon'}`;
+    orb.style.left = `${(6 + s.p * 88).toFixed(1)}%`;
+    orb.style.top = `${(560 - s.elev * 400).toFixed(0)}px`;
+    const skew = (-Math.sin(s.az) * 38).toFixed(1), stretch = (1 + (s.len - 1) * 0.22).toFixed(2);
+    bottomShade.style.transform = `translateX(${(s.dx * 30).toFixed(0)}px) skewX(${skew}deg) scaleY(${stretch})`;
+    branchShade.style.transform = `translate(${(s.dx * 30).toFixed(0)}px, ${(s.dy * 26).toFixed(0)}px) skewX(${skew}deg)`;
+    bottomShade.style.opacity = branchShade.style.opacity = s.day ? (0.18 + 0.2 * s.elev).toFixed(2) : '0.14';
+    const r = document.documentElement.style;
+    let k;
+    if (s.day) {
+      const edge = s.p < .5 ? ['#ffc6a0', '#f59a6a', '#c8553a', '#8a3a2a'] : ['#ffcf8a', '#f7a250', '#cf5f22', '#8f3a16'];
+      k = [mix(edge[0], '#ffe9b4', s.elev), mix(edge[1], '#f9c472', s.elev), mix(edge[2], '#e08a3c', s.elev), mix(edge[3], '#b4602a', s.elev)];
+    } else {
+      const dusk = ['#f0a070', '#b4605a', '#5a3550', '#2a1d36'], deep = ['#4a5a8c', '#2c3866', '#18204a', '#0c1030'];
+      k = dusk.map((c, i) => mix(c, deep[i], s.night));
+    }
+    k.forEach((c, i) => r.setProperty(`--k${i + 1}`, c));
+    r.setProperty('--kx', `${(6 + s.p * 88).toFixed(1)}%`);
+    r.setProperty('--hdr', !s.day && s.night > .4 ? '#f6ead2' : '#1c1009');
+  });
+})();
+</script>
+</body>
+</html>
